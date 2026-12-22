@@ -1,6 +1,7 @@
 package dev.usagebilling.ingest;
 
 import java.time.Clock;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
@@ -34,22 +35,25 @@ public class IngestService {
 
 	/** @return 큐가 받았다고 확인했으면 true. false면 보낸 쪽이 같은 event_id로 다시 보내야 한다. */
 	public boolean accept(UsageEvent incoming) {
-		// 도착 시각은 서버가 붙인다.
-		UsageEvent event = incoming.withIngestedAt(clock.instant());
-		String payload = json.writeValueAsString(event);
 		try {
-			// 키가 event_id라서 큐 구역은 event_id로 고르게 나뉘고 (C-28), 같은 event_id는 늘 같은 구역으로 간다.
-			kafka.send(props.topic(), event.eventId(), payload)
-				.get(props.ingest().ackTimeoutMs(), TimeUnit.MILLISECONDS);
-			return true;
+			return acceptAsync(incoming).get(props.ingest().ackTimeoutMs(), TimeUnit.MILLISECONDS);
 		}
 		catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			return false;
 		}
 		catch (Exception e) {
-			log.warn("event {} not accepted: {}", event.eventId(), e.toString());
+			log.warn("event {} not accepted: {}", incoming.eventId(), e.toString());
 			return false;
 		}
+	}
+
+	/** 큐의 확인을 기다리지 않고 돌아온다. 결과는 큐가 받았다고 확인했을 때 true로 채워진다. */
+	public CompletableFuture<Boolean> acceptAsync(UsageEvent incoming) {
+		// 도착 시각은 서버가 붙인다.
+		UsageEvent event = incoming.withIngestedAt(clock.instant());
+		String payload = json.writeValueAsString(event);
+		// 키가 event_id라서 큐 구역은 event_id로 고르게 나뉘고 (C-28), 같은 event_id는 늘 같은 구역으로 간다.
+		return kafka.send(props.topic(), event.eventId(), payload).handle((result, error) -> error == null);
 	}
 }

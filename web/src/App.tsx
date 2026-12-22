@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { getOverview, post, type Invoice, type Overview } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getOverview, post, type BulkStatus, type Invoice, type Overview } from "./api";
+import Diagram, { type Rates } from "./Diagram";
 
 const TENANT = "tenant_A";
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
@@ -10,9 +11,26 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const [rates, setRates] = useState<Rates>({ into: [], outOf: [] });
+  const previous = useRef<{ at: number; data: Overview } | null>(null);
+
   const refresh = useCallback(async () => {
     try {
-      setData(await getOverview());
+      const next = await getOverview();
+      const at = performance.now();
+      const prev = previous.current;
+      // 처리 속도는 앞서 읽은 값과의 차이를 지난 시간으로 나눈 것이다.
+      if (prev && at - prev.at > 200) {
+        const seconds = (at - prev.at) / 1000;
+        const before = new Map(prev.data.queue.partitions.map((p) => [p.partition, p]));
+        const perSecond = (now: number, was: number | undefined) => Math.max(0, now - (was ?? now)) / seconds;
+        setRates({
+          into: next.queue.partitions.map((p) => perSecond(p.endOffset, before.get(p.partition)?.endOffset)),
+          outOf: next.queue.partitions.map((p) => perSecond(p.bookmark, before.get(p.partition)?.bookmark)),
+        });
+      }
+      if (!prev || at - prev.at > 200) previous.current = { at, data: next };
+      setData(next);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -72,6 +90,15 @@ export default function App() {
                       워커 다시 켜기
                     </button>
                   ))}
+                {[1000, 10000, 100000].map((count) => (
+                  <button
+                    key={count}
+                    disabled={busy || data.bulk?.state === "SENDING" || data.bulk?.state === "CATCHING_UP"}
+                    onClick={() => run(`${count.toLocaleString("ko-KR")}건 보내기 시작`, () => post("/v1/demo/bulk", { count }))}
+                  >
+                    {count.toLocaleString("ko-KR")}건 한꺼번에 보내기
+                  </button>
+                ))}
                 <button disabled={busy || data.queue.waiting > 0} onClick={() => issue("2026-01")}>
                   1월 청구서 만들기
                 </button>
@@ -88,63 +115,38 @@ export default function App() {
             {notice && <p className="notice">{notice}</p>}
           </section>
 
-          <section className="flow">
-            <Stage title="수집 서버" desc="이벤트를 큐에 넣고, 큐가 받았다고 확인하면 접수 확인을 돌려줍니다.">
-              <Num label="큐에 접수된 건수" value={data.queue.accepted} />
-            </Stage>
-            <Arrow />
-            <Stage title="큐 (Kafka)" desc="event_id로 구역을 나눕니다. 워커가 느리거나 멈춰도 여기서 기다립니다.">
-              <Num label="기다리는 건수" value={data.queue.waiting} highlight={data.queue.waiting > 0} />
-              <div className="partitions">
-                {data.queue.partitions.map((p) => (
-                  <div key={p.partition} className="partition">
-                    <span>구역 {p.partition}</span>
-                    <Bar done={p.bookmark} total={p.endOffset} />
-                    <span className="muted">
-                      책갈피 {p.bookmark} / 끝 {p.endOffset}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Stage>
-            <Arrow />
-            <Stage
-              title="워커"
-              desc="묶음의 합계와 책갈피를 한 트랜잭션으로 저장합니다. 같은 event_id는 한 번만 반영합니다."
-              badge={
-                data.worker.present ? (
-                  <span className={data.worker.running ? "badge ok" : "badge stop"}>
-                    {data.worker.running ? "동작 중" : "멈춤"}
-                  </span>
-                ) : (
-                  <span className="badge">이 서버에서는 꺼짐</span>
-                )
-              }
-            >
-              <Num label="읽고 지나간 건수" value={data.queue.consumed} />
-              <Num label="반영한 건수" value={data.worker.distinctEvents} />
-              <Num label="중복으로 걸러진 건수" value={data.worker.duplicatesDropped} />
-            </Stage>
-            <Arrow />
-            <Stage title="사용량 집계 (PostgreSQL)" desc="사용량만 셉니다. 단가는 아직 붙지 않습니다.">
+          <section>
+            <Diagram data={data} rates={rates} />
+          </section>
+
+          {data.bulk && <BulkCard bulk={data.bulk} />}
+
+          <section className="card">
+            <h2>사용량 집계</h2>
+            <div className="stage-body">
               <Num label="성공한 호출" value={data.usage.succeededEvents} />
               <Num label="실패한 호출 (청구 안 함)" value={data.usage.failedEvents} />
               <Num label="청구 대상 토큰" value={data.usage.billableTokens} />
+              <Num label="고객 수" value={data.usage.tenantCount} />
+              <TopTenants data={data} />
               <UsageTable data={data} />
-            </Stage>
-            <Arrow />
-            <Stage title="청구서" desc="요청 시각의 단가를 붙여 끝까지 계산한 뒤, 마지막에 한 번만 반올림합니다.">
-              {data.invoices.length === 0 ? (
-                <p className="muted">아직 만든 청구서가 없습니다.</p>
-              ) : (
-                data.invoices.map((inv) => <InvoiceCard key={inv.invoiceId} invoice={inv} />)
-              )}
-            </Stage>
+            </div>
+          </section>
+
+          <section className="card">
+            <h2>청구서</h2>
+            <p className="desc">요청 시각의 단가를 붙여 끝까지 계산한 뒤, 마지막에 한 번만 반올림합니다.</p>
+            {data.invoices.length === 0 ? (
+              <p className="muted">아직 만든 청구서가 없습니다.</p>
+            ) : (
+              data.invoices.map((inv) => <InvoiceCard key={inv.invoiceId} invoice={inv} />)
+            )}
           </section>
 
           <section className="pending">
             <h2>준비 중 (아직 동작하지 않음)</h2>
             <ul>
+              <li>실제 호출 기록(BurstGPT)으로 만든 입력: 지금 대량 전송은 만들어 낸 값입니다.</li>
               <li>원본 보관과 대사: 원본과 집계를 대조해 어긋나면 청구서 발행을 막습니다.</li>
               <li>깨진 이벤트 격리: 깨진 이벤트를 따로 빼 두고 뒤의 이벤트를 계속 처리합니다.</li>
               <li>월 마감, 이월, 번복: 마감한 달은 고치지 않고 차감 기록을 덧붙입니다.</li>
@@ -157,27 +159,6 @@ export default function App() {
   );
 }
 
-function Stage(props: { title: string; desc: string; badge?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="stage">
-      <div className="stage-head">
-        <h3>{props.title}</h3>
-        {props.badge}
-      </div>
-      <p className="desc">{props.desc}</p>
-      <div className="stage-body">{props.children}</div>
-    </div>
-  );
-}
-
-function Arrow() {
-  return (
-    <div className="arrow" aria-hidden="true">
-      ↓
-    </div>
-  );
-}
-
 function Num(props: { label: string; value: number; highlight?: boolean }) {
   return (
     <div className={props.highlight ? "num highlight" : "num"}>
@@ -187,11 +168,59 @@ function Num(props: { label: string; value: number; highlight?: boolean }) {
   );
 }
 
-function Bar(props: { done: number; total: number }) {
-  const pct = props.total === 0 ? 100 : Math.round((props.done / props.total) * 100);
+function BulkCard({ bulk }: { bulk: BulkStatus }) {
+  const label = {
+    SENDING: "보내는 중",
+    CATCHING_UP: "워커가 따라잡는 중",
+    DONE: "모두 반영됨",
+    TIMED_OUT: "기다리다 멈춤 (15분 안에 모두 반영되지 않음)",
+  }[bulk.state];
+  const matched = bulk.state === "DONE" && bulk.applied === bulk.accepted && bulk.accepted === bulk.requested;
+  const rate = (count: number, seconds: number | null) =>
+    seconds && seconds > 0 ? `${seconds}초 · 초당 ${Math.round(count / seconds).toLocaleString("ko-KR")}건` : "재는 중";
   return (
-    <div className="bar">
-      <div className="bar-fill" style={{ width: `${pct}%` }} />
+    <section className="card">
+      <h2>대량 전송 결과 <span className={matched ? "badge ok" : "badge"}>{label}</span></h2>
+      <div className="stage-body">
+        <Num label="보낸 건수" value={bulk.requested} />
+        <Num label="접수된 건수" value={bulk.accepted} />
+        <Num label="반영된 건수" value={bulk.applied} highlight={bulk.applied < bulk.accepted} />
+        <Num label="접수되지 않은 건수" value={bulk.notAccepted} highlight={bulk.notAccepted > 0} />
+        <div className="wide facts">
+          <span>접수까지: {rate(bulk.accepted, bulk.sendSeconds)}</span>
+          <span>보내기 시작부터 모두 반영까지: {rate(bulk.applied, bulk.totalSeconds)} (워커가 멈춰 있던 시간 포함)</span>
+          <span>
+            {matched
+              ? "보낸 건수와 반영된 건수가 일치합니다."
+              : bulk.state === "DONE"
+                ? "건수가 맞지 않습니다."
+                : "끝나면 건수를 대조합니다."}
+          </span>
+        </div>
+        <p className="muted wide">
+          가상 고객 1,000곳으로 만들어 낸 데이터입니다. 두 곳이 전체의 절반쯤을 씁니다. 실제 호출 기록(BurstGPT)은 아직 쓰지 않습니다.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function TopTenants({ data }: { data: Overview }) {
+  const top = data.usage.topTenants;
+  if (top.length === 0 || data.usage.billableTokens === 0) return null;
+  return (
+    <div className="wide top">
+      <h4>토큰을 많이 쓴 고객 (전체 대비)</h4>
+      {top.map((t) => {
+        const pct = (t.tokens / data.usage.billableTokens) * 100;
+        return (
+          <div key={t.tenantId} className="top-row">
+            <span>{t.tenantId}</span>
+            <div className="bar"><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
+            <span className="r">{pct.toFixed(1)}%</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -226,6 +255,9 @@ function UsageTable({ data }: { data: Overview }) {
           </tr>
         ))}
       </tbody>
+      {data.usage.rowCount > data.usage.rows.length && (
+        <caption>집계 행 {data.usage.rowCount.toLocaleString("ko-KR")}개 가운데 앞의 {data.usage.rows.length}개</caption>
+      )}
     </table>
   );
 }

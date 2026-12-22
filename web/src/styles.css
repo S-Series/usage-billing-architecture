@@ -23,7 +23,7 @@ h4 { font-size: 14px; margin: 0 0 8px; }
 .alert { background: #fdecec; border: 1px solid #f3b4b4; color: #a12626; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
 .notice { font-size: 13px; margin: 10px 0 0; }
 section { margin-top: 20px; }
-.controls, .pending, .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.controls, .pending, .card, .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
 button.warn { background: #fff; color: var(--warn); border-color: var(--warn); }
@@ -57,3 +57,37 @@ tr.failed td { color: var(--muted); }
 .rounding .value.small { font-size: 14px; font-weight: 500; color: var(--muted); }
 .arrow-right { font-size: 22px; color: var(--muted); }
 .pending ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); line-height: 1.8; }
+
+caption { caption-side: bottom; text-align: left; color: var(--muted); font-size: 12px; padding-top: 6px; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 24px; font-size: 14px; }
+.top h4 { margin-top: 6px; }
+.top-row { display: grid; grid-template-columns: 90px 1fr 60px; gap: 10px; align-items: center; font-size: 13px; line-height: 22px; }
+h2 .badge { margin-left: 8px; font-weight: 400; }
+.diagram svg { width: 100%; height: auto; display: block; }
+.diagram .legend { margin: 8px 0 0; }
+.diagram text { fill: var(--text); font-size: 13px; }
+.diagram .title { font-weight: 700; font-size: 14px; }
+.diagram .small { fill: var(--muted); font-size: 12px; }
+.diagram .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.diagram .mid { font-size: 15px; font-weight: 700; }
+.diagram .warn { fill: var(--warn); }
+.diagram .frame { fill: #fff; stroke: var(--line); stroke-width: 1.5; }
+.diagram .inner { fill: #f3f5f9; }
+.diagram .box.ok .state { fill: var(--ok); }
+.diagram .box.busy .state, .diagram .box.stop .state { fill: var(--warn); font-weight: 700; }
+.diagram .box.busy .frame { stroke: var(--warn); }
+.diagram .box.stop .frame { stroke: var(--warn); stroke-dasharray: 6 4; }
+.diagram .bar-bg { fill: #e6e9ef; }
+.diagram .bar-fg { fill: var(--accent); }
+.diagram .edge { stroke: #98a2b3; stroke-width: 1.5; }
+.diagram .edge.dashed { stroke-dasharray: 5 5; }
+.diagram .arrowhead { fill: #98a2b3; }
+.diagram .edge-label { fill: var(--muted); font-size: 12px; }
+.diagram .edge-label.warn { fill: var(--warn); font-weight: 700; }
+.diagram .dot { fill: var(--accent); animation: flow 1s linear infinite; }
+.diagram .pending-box rect { fill: none; stroke: var(--line); stroke-dasharray: 5 5; }
+.diagram .pending-box { opacity: 0.7; }
+@keyframes flow {
+  from { transform: translate(var(--x1), var(--y1)); }
+  to { transform: translate(var(--x2), var(--y2)); }
+}

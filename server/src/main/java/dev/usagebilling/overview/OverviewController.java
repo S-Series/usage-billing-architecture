@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.AppProperties;
+import dev.usagebilling.demo.BulkSender;
 import dev.usagebilling.worker.UsageWorker;
 
 /**
@@ -32,15 +33,19 @@ public class OverviewController implements DisposableBean {
 	public record Queue(long accepted, long consumed, long waiting, List<Partition> partitions) {
 	}
 
-	public record Worker(boolean present, boolean running, long distinctEvents, long duplicatesDropped) {
+	public record Worker(boolean present, boolean running, List<Integer> partitions, long distinctEvents,
+			long duplicatesDropped) {
 	}
 
 	public record UsageRow(String tenantId, String model, String metricType, String status, String startedHour,
 			String periodId, long amount, long eventCount) {
 	}
 
+	public record TenantShare(String tenantId, long tokens) {
+	}
+
 	public record Usage(long succeededEvents, long failedEvents, long billableTokens, long failedTokens,
-			List<UsageRow> rows) {
+			long tenantCount, long rowCount, List<TenantShare> topTenants, List<UsageRow> rows) {
 	}
 
 	public record InvoiceLine(String model, String metricType, long quantity, BigDecimal unitPrice,
@@ -51,7 +56,8 @@ public class OverviewController implements DisposableBean {
 			BigDecimal totalAmount, String reconciliationStatus, List<InvoiceLine> lines) {
 	}
 
-	public record Overview(boolean demoEnabled, Queue queue, Worker worker, Usage usage, List<Invoice> invoices) {
+	public record Overview(boolean demoEnabled, Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
+			BulkSender.Status bulk) {
 	}
 
 	private final Admin admin;
@@ -59,9 +65,12 @@ public class OverviewController implements DisposableBean {
 	private final AppProperties props;
 	private final ObjectProvider<UsageWorker> worker;
 	private final boolean demoEnabled;
+	private final ObjectProvider<BulkSender> bulk;
 
 	public OverviewController(KafkaAdmin kafkaAdmin, JdbcClient jdbc, AppProperties props,
-			ObjectProvider<UsageWorker> worker, @Value("${app.demo.enabled:false}") boolean demoEnabled) {
+			ObjectProvider<UsageWorker> worker, ObjectProvider<BulkSender> bulk,
+			@Value("${app.demo.enabled:false}") boolean demoEnabled) {
+		this.bulk = bulk;
 		this.admin = Admin.create(kafkaAdmin.getConfigurationProperties());
 		this.jdbc = jdbc;
 		this.props = props;
@@ -75,8 +84,8 @@ public class OverviewController implements DisposableBean {
 		long distinct = jdbc.sql("SELECT count(*) FROM processed_events").query(Long.class).single();
 		UsageWorker w = worker.getIfAvailable();
 		return new Overview(demoEnabled, queue,
-				new Worker(w != null, w != null && w.isRunning(), distinct, queue.consumed() - distinct), usage(),
-				invoices());
+				new Worker(w != null, w != null && w.isRunning(), w == null ? List.of() : w.assignedPartitions(), distinct, queue.consumed() - distinct), usage(),
+				invoices(), bulk.stream().findFirst().map(BulkSender::status).orElse(null));
 	}
 
 	private Queue queue() throws Exception {
@@ -109,19 +118,25 @@ public class OverviewController implements DisposableBean {
 				  FROM usage_sharded
 				 GROUP BY tenant_id, model, metric_type, status, started_hour, period_id
 				 ORDER BY tenant_id, started_hour, model, metric_type
-				 LIMIT 100
+				 LIMIT 30
 				""")
 			.query((rs, n) -> new UsageRow(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
 					rs.getString(5), rs.getString(6), rs.getLong(7), rs.getLong(8)))
 			.list();
+		List<TenantShare> top = jdbc.sql("""
+				SELECT tenant_id, sum(amount)::bigint FROM usage_sharded
+				 WHERE status = 'succeeded' GROUP BY tenant_id ORDER BY 2 DESC, 1 LIMIT 5
+				""").query((rs, n) -> new TenantShare(rs.getString(1), rs.getLong(2))).list();
 		// 이벤트 한 건은 입력과 출력 두 행에 한 번씩 세어지므로 입력 행만으로 건수를 센다.
 		return jdbc.sql("""
 				SELECT coalesce(sum(event_count) FILTER (WHERE status = 'succeeded' AND metric_type = 'input_tokens'), 0),
 				       coalesce(sum(event_count) FILTER (WHERE status = 'failed' AND metric_type = 'input_tokens'), 0),
 				       coalesce(sum(amount) FILTER (WHERE status = 'succeeded'), 0),
-				       coalesce(sum(amount) FILTER (WHERE status = 'failed'), 0)
+				       coalesce(sum(amount) FILTER (WHERE status = 'failed'), 0),
+				       count(DISTINCT tenant_id), count(*)
 				  FROM usage_sharded
-				""").query((rs, n) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rows)).single();
+				""").query((rs, n) -> new Usage(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5),
+				rs.getLong(6), top, rows)).single();
 	}
 
 	private List<Invoice> invoices() {

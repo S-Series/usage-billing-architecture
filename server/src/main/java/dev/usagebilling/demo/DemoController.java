@@ -14,6 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.event.UsageEvent;
@@ -33,9 +34,11 @@ public class DemoController {
 	private final JdbcClient jdbc;
 	private final DataSource dataSource;
 	private final ObjectProvider<UsageWorker> worker;
+	private final BulkSender bulk;
 
 	public DemoController(IngestService ingest, ObjectMapper json, JdbcClient jdbc, DataSource dataSource,
-			ObjectProvider<UsageWorker> worker) {
+			ObjectProvider<UsageWorker> worker, BulkSender bulk) {
+		this.bulk = bulk;
 		this.ingest = ingest;
 		this.json = json;
 		this.jdbc = jdbc;
@@ -66,6 +69,22 @@ public class DemoController {
 			}
 		}
 		return Map.of("sent", lines.size(), "accepted", accepted);
+	}
+
+	public record BulkRequest(int count) {
+	}
+
+	/** 가상 고객의 이벤트를 한꺼번에 보낸다. 바로 돌아오고, 진행 상황은 /v1/overview 의 bulk 에 나온다. */
+	@PostMapping("/v1/demo/bulk")
+	public ResponseEntity<Map<String, Object>> bulk(@RequestBody BulkRequest request) {
+		if (request.count() < 1 || request.count() > BulkSender.MAX_COUNT) {
+			return ResponseEntity.badRequest().body(Map.of("error", "count must be 1 ~ " + BulkSender.MAX_COUNT));
+		}
+		if (!bulk.start(request.count())) {
+			return ResponseEntity.status(HttpStatus.CONFLICT)
+				.body(Map.of("error", "앞서 보낸 묶음이 아직 모두 반영되지 않았습니다"));
+		}
+		return ResponseEntity.accepted().body(Map.of("started", true));
 	}
 
 	@PostMapping("/v1/demo/worker/stop")

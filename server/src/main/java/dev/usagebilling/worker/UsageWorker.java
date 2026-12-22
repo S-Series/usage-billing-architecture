@@ -70,6 +70,7 @@ public class UsageWorker implements SmartLifecycle {
 	private final Map<TopicPartition, RecentEventIds> recent = new HashMap<>();
 
 	private volatile boolean running;
+	private volatile List<Integer> assigned = List.of();
 	private volatile Consumer<String, String> consumer;
 	private Thread thread;
 
@@ -126,6 +127,7 @@ public class UsageWorker implements SmartLifecycle {
 						pending.remove(tp);
 						recent.remove(tp);
 					});
+					publishAssigned();
 				}
 
 				@Override
@@ -137,6 +139,7 @@ public class UsageWorker implements SmartLifecycle {
 						recent.put(tp, new RecentEventIds(props.worker().dedupeMemorySeconds() * 1000));
 						log.info("assigned {} from offset {}", tp, offset);
 					}
+					publishAssigned();
 				}
 			});
 			while (running) {
@@ -170,7 +173,17 @@ public class UsageWorker implements SmartLifecycle {
 		finally {
 			running = false;
 			consumer = null;
+			assigned = List.of();
 		}
+	}
+
+	/** 이 워커가 지금 맡고 있는 큐 구역 번호. */
+	public List<Integer> assignedPartitions() {
+		return assigned;
+	}
+
+	private void publishAssigned() {
+		assigned = pending.keySet().stream().map(TopicPartition::partition).sorted().toList();
 	}
 
 	private void accept(TopicPartition tp, Pending p, ConsumerRecord<String, String> r, long now) {

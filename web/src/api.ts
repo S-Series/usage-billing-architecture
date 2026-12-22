@@ -33,15 +33,30 @@ export type Invoice = {
 export type Overview = {
   demoEnabled: boolean;
   queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
-  worker: { present: boolean; running: boolean; distinctEvents: number; duplicatesDropped: number };
+  worker: { present: boolean; running: boolean; partitions: number[]; distinctEvents: number; duplicatesDropped: number };
   usage: {
     succeededEvents: number;
     failedEvents: number;
     billableTokens: number;
     failedTokens: number;
+    tenantCount: number;
+    rowCount: number;
+    topTenants: { tenantId: string; tokens: number }[];
     rows: UsageRow[];
   };
   invoices: Invoice[];
+  bulk: BulkStatus | null;
+};
+
+export type BulkStatus = {
+  runId: number;
+  requested: number;
+  accepted: number;
+  notAccepted: number;
+  applied: number;
+  state: "SENDING" | "CATCHING_UP" | "DONE" | "TIMED_OUT";
+  sendSeconds: number | null;
+  totalSeconds: number | null;
 };
 
 export async function getOverview(): Promise<Overview> {
