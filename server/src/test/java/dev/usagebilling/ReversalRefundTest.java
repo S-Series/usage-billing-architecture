@@ -97,11 +97,35 @@ class ReversalRefundTest {
 		assertThat(get("/v1/refunds/attention").get(0).path("attempts").asInt()).isEqualTo(3);
 		assertThat(gateway.totalRefunded()).isEqualByComparingTo("1");
 
-		// 사람이 원인을 없앤 뒤 다시 시도시키면 끝난다.
+		// 사람이 원인을 없앤 뒤 한참 지나 다시 시도시키면 끝난다. 결제 회사 쪽 기록에 이 환불이 없으므로
+		// 새 멱등키로 보낸다. 같은 키에는 처음의 실패 응답이 되풀이될 수 있어서다. 환불은 한 번만 된다.
+		String stuckKey = refundColumn(stuck, "idempotency_key");
+		jdbc.sql("UPDATE refunds SET last_attempt_at = now() - interval '1 hour' WHERE refund_id = :id")
+			.param("id", stuck)
+			.update();
 		gateway.setFailRefunds(false);
 		post("/v1/refunds/" + stuck + "/retry", "", 200);
 		assertThat(get("/v1/refunds/attention")).isEmpty();
 		assertThat(gateway.totalRefunded()).isEqualByComparingTo("20");
+		String newKey = refundColumn(stuck, "idempotency_key");
+		assertThat(newKey).isNotEqualTo(stuckKey);
+
+		// 4-1. 환불은 됐는데 우리 기록에는 "사람 확인 필요"로 남은 경우(응답을 끝내 받지 못함).
+		//      다시 시도시키면 먼저 결제 회사 쪽 기록을 확인해, 다시 보내지 않고 끝난 것으로 적는다.
+		//      마지막 시도가 오래전이어도 새 멱등키로 한 번 더 환불하지 않는다.
+		String providerKey = refundColumn(stuck, "provider_refund_key");
+		jdbc.sql("""
+				UPDATE refunds SET status = 'NEEDS_ATTENTION', provider_refund_key = NULL, completed_at = NULL,
+				       last_attempt_at = now() - interval '1 hour'
+				 WHERE refund_id = :id
+				""").param("id", stuck).update();
+		post("/v1/refunds/" + stuck + "/retry", "", 200);
+		assertThat(refundColumn(stuck, "status")).isEqualTo("SUCCEEDED");
+		assertThat(refundColumn(stuck, "provider_refund_key")).isEqualTo(providerKey);
+		assertThat(refundColumn(stuck, "idempotency_key")).isEqualTo(newKey);
+		assertThat(gateway.totalRefunded()).isEqualByComparingTo("20");
+		assertThat(jdbc.sql("SELECT count(*) FROM fake_gateway_ledger WHERE kind = 'REFUND'").query(Long.class).single())
+			.isEqualTo(2);
 
 		// 5. 결제 회사가 환불은 했는데 응답을 잃어버린다. 같은 키로 다시 물어 한 번만 환불된 것을 확인한다.
 		gateway.loseNextRefundResponse();
@@ -135,6 +159,13 @@ class ReversalRefundTest {
 			.asString()).contains("닫힌 결제");
 		assertThat(post("/v1/tenants/tenant_A/checkout", "", 409).path("error").asString()).contains("받을 금액이 없습니다");
 		assertThat(gateway.totalCharged()).isEqualByComparingTo("22");
+	}
+
+	private String refundColumn(long refundId, String column) {
+		return jdbc.sql("SELECT " + column + " FROM refunds WHERE refund_id = :id")
+			.param("id", refundId)
+			.query(String.class)
+			.single();
 	}
 
 	private JsonNode reverse(String eventId, int expectedStatus) throws Exception {
