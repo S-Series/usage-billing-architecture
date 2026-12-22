@@ -99,3 +99,7 @@ h2 .badge { margin-left: 8px; font-weight: 400; }
 
 .ok-text { color: var(--ok); font-weight: 600; }
 .warn-text { color: var(--warn); font-weight: 600; }
+
+.settlement { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.settlement table { margin-top: 8px; }
+input { font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); min-width: 220px; }

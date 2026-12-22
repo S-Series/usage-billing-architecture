@@ -31,6 +31,30 @@ export type Invoice = {
   lines: InvoiceLine[];
 };
 
+export type Refund = {
+  refundId: number;
+  invoiceId: number;
+  amount: number;
+  status: "REQUESTED" | "SUCCEEDED" | "FAILED" | "NEEDS_ATTENTION";
+  attempts: number;
+  lastError: string | null;
+};
+
+export type Settlement = {
+  invoiceId: number;
+  tenantId: string;
+  periodId: string;
+  invoicedTotal: number;
+  adjustedExact: number;
+  adjustedTotal: number;
+  paid: number;
+  refunded: number;
+  refundPending: number;
+  payment: { paymentId: number; amount: number; status: string; provider: string; lastError: string | null } | null;
+  adjustments: { adjustmentId: number; eventId: string; exactAmount: number; reason: string }[];
+  refunds: Refund[];
+};
+
 export type ReconDiff = {
   tenantId: string;
   model: string;
@@ -73,6 +97,14 @@ export type Overview = {
     carriedInTokens: number;
   }[];
   invoiceCount: number;
+  settlements: Settlement[];
+  gateway: {
+    name: string;
+    failingRefunds: boolean;
+    charged: number | null;
+    refunded: number | null;
+    refundsNeedingAttention: number;
+  } | null;
   queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
   worker: {
     present: boolean;
@@ -113,7 +145,12 @@ export async function getOverview(): Promise<Overview> {
   if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
   const data = (await res.json()) as Overview;
   // 서버가 화면보다 예전 것이어도 화면이 깨지지 않게 한다.
-  return { ...data, reconciliations: data.reconciliations ?? [], periods: data.periods ?? [] };
+  return {
+    ...data,
+    reconciliations: data.reconciliations ?? [],
+    periods: data.periods ?? [],
+    settlements: data.settlements ?? [],
+  };
 }
 
 export async function post(path: string, body?: unknown): Promise<unknown> {

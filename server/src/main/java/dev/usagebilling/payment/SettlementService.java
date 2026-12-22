@@ -190,12 +190,21 @@ public class SettlementService implements DisposableBean {
 			.query(String.class)
 			.optional()
 			.orElseThrow(() -> new Rejected("집계에 반영된 적이 없는 이벤트입니다"));
+		// 열려 있는 달은 아직 숫자가 굳지 않았다. 마감되어 청구서에 실린 것만 번복한다.
+		boolean closed = jdbc.sql("SELECT status = 'CLOSED' FROM billing_periods WHERE period_id = :period")
+			.param("period", billingPeriod)
+			.query(Boolean.class)
+			.optional()
+			.orElse(false);
+		if (!closed) {
+			throw new Rejected(billingPeriod + "은 아직 마감되지 않았습니다. 마감 뒤에 번복할 수 있습니다");
+		}
 		long invoiceId = jdbc.sql("SELECT invoice_id FROM invoices WHERE tenant_id = :tenant AND period_id = :period")
 			.param("tenant", tenantId)
 			.param("period", billingPeriod)
 			.query(Long.class)
 			.optional()
-			.orElseThrow(() -> new Rejected(billingPeriod + " 청구서가 아직 만들어지지 않았습니다. 마감 뒤에 번복할 수 있습니다"));
+			.orElseThrow(() -> new Rejected(billingPeriod + " 청구서가 없습니다"));
 
 		BigDecimal amount = BigDecimal.ZERO;
 		for (String metric : List.of("input_tokens", "output_tokens")) {

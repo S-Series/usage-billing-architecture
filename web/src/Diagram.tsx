@@ -167,7 +167,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
           <text x={304} y={762} className="small">열린 달 {data.periods.length - closedCount}개</text>
           <text x={304} y={778} className="small">대사가 맞아야 마감되고 청구서가 나옴</text>
         </Box>
-        {["깨진 이벤트 격리 · 번복과 환불"].map((label) => (
+        {["깨진 이벤트 격리"].map((label) => (
           <g key={label} className="pending-box">
             <rect x={560} y={732} width={240} height={50} rx={10} />
             <text x={680} y={753} textAnchor="middle" className="small">{label}</text>

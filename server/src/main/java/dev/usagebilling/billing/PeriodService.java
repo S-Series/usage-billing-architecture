@@ -136,6 +136,13 @@ public class PeriodService {
 					reasons.add(tenant + "의 금액이 다릅니다. 청구 경로 " + own.stripTrailingZeros().toPlainString()
 							+ ", 원본 재계산 " + expected.stripTrailingZeros().toPlainString());
 				}
+				// 마감 전에 이미 만들어진 청구서가 있다면 지금 계산한 금액과 같아야 한다. 청구서는 고치지 않기 때문이다.
+				BigDecimal all = lines.stream().map(InvoiceService.Line::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+				var existing = invoices.find(tenant, periodId);
+				if (existing.isPresent() && existing.get().exactAmount().compareTo(all) != 0 && reasons.size() < 5) {
+					reasons.add(tenant + "에게 이미 발행된 청구서(" + existing.get().exactAmount().stripTrailingZeros().toPlainString()
+							+ ")가 지금 계산한 금액(" + all.stripTrailingZeros().toPlainString() + ")과 다릅니다");
+				}
 			}
 			if (!reasons.isEmpty()) {
 				return new CloseResult(periodId, false, reasons, 0, BigDecimal.ZERO);

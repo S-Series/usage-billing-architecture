@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getOverview, post, type BulkStatus, type Invoice, type Overview } from "./api";
+import { getOverview, post, type BulkStatus, type Invoice, type Overview, type Settlement } from "./api";
 import Diagram, { type Rates } from "./Diagram";
 
 const TENANT = "tenant_A";
@@ -175,15 +175,29 @@ export default function App() {
             {data.invoices.length === 0 ? (
               <p className="muted">아직 만든 청구서가 없습니다.</p>
             ) : (
-              data.invoices.map((inv) => <InvoiceCard key={inv.invoiceId} invoice={inv} />)
+              data.invoices.map((inv) => (
+                <InvoiceCard
+                  key={inv.invoiceId}
+                  invoice={inv}
+                  settlement={data.settlements.find((s) => s.invoiceId === inv.invoiceId)}
+                  busy={busy}
+                  run={run}
+                />
+              ))
             )}
           </section>
+
+          <ReversalCard
+            data={data}
+            busy={busy}
+            run={run}
+            notice={notice && /번복|환불|결제|이중|유실/.test(notice) ? notice : null}
+          />
 
           <section className="pending">
             <h2>준비 중 (아직 동작하지 않음)</h2>
             <ul>
               <li>깨진 이벤트 격리: 깨진 이벤트를 따로 빼 두고 뒤의 이벤트를 계속 처리합니다.</li>
-              <li>번복과 환불: 마감 뒤에 더 청구한 것이 드러나면 차감 기록을 덧붙이고 돌려줍니다.</li>
               <li>게이트웨이 재시도: 접수 확인을 못 받으면 같은 event_id로 다시 보냅니다.</li>
             </ul>
           </section>
@@ -465,7 +479,187 @@ function UsageTable({ data }: { data: Overview }) {
   );
 }
 
-function InvoiceCard({ invoice }: { invoice: Invoice }) {
+const REFUND_STATUS: Record<string, string> = {
+  REQUESTED: "요청함",
+  SUCCEEDED: "환불 완료",
+  FAILED: "실패, 다시 시도 중",
+  NEEDS_ATTENTION: "사람 확인 필요",
+};
+
+function SettlementBox(props: {
+  s: Settlement;
+  busy: boolean;
+  run: (label: string, action: () => Promise<unknown>) => void;
+}) {
+  const { s, busy, run } = props;
+  const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+  const isPaid = s.payment?.status === "PAID";
+  return (
+    <div className="settlement">
+      <div className="rounding">
+        <div>
+          <span className="label">번복분을 뺀 금액</span>
+          <span className="value">{s.adjustedExact}</span>
+        </div>
+        <span className="arrow-right" aria-hidden="true">
+          →
+        </span>
+        <div>
+          <span className="label">맞는 청구액 (다시 한 번 반올림)</span>
+          <span className="value big">{won(s.adjustedTotal)}</span>
+        </div>
+        <div>
+          <span className="label">받은 돈</span>
+          <span className="value">{isPaid ? won(s.paid) : "아직 결제 전"}</span>
+        </div>
+        <div>
+          <span className="label">돌려준 돈</span>
+          <span className="value">
+            {won(s.refunded)}
+            {s.refundPending > 0 && <span className="warn-text"> (+ 진행 중 {won(s.refundPending)})</span>}
+          </span>
+        </div>
+        {!isPaid && s.adjustedTotal > 0 && (
+          <button disabled={busy} onClick={() => run("결제", () => post(`/v1/invoices/${s.tenantId}/${s.periodId}/pay`))}>
+            {won(s.adjustedTotal)} 결제하기 (모의)
+          </button>
+        )}
+      </div>
+      {s.payment?.status === "FAILED" && <p className="warn-text">결제 실패: {s.payment.lastError}</p>}
+      {s.adjustments.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>번복한 event_id</th>
+              <th>사유</th>
+              <th className="r">덜어 낸 금액</th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.adjustments.map((a) => (
+              <tr key={a.adjustmentId}>
+                <td>{a.eventId}</td>
+                <td>{a.reason}</td>
+                <td className="r">- {a.exactAmount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {s.refunds.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>환불</th>
+              <th>상태</th>
+              <th className="r">시도</th>
+              <th>마지막 오류</th>
+              <th className="r">금액</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {s.refunds.map((r) => (
+              <tr key={r.refundId}>
+                <td>#{r.refundId}</td>
+                <td className={r.status === "SUCCEEDED" ? "ok-text" : "warn-text"}>{REFUND_STATUS[r.status]}</td>
+                <td className="r">{r.attempts}번</td>
+                <td>{r.lastError ?? ""}</td>
+                <td className="r">{won(r.amount)}</td>
+                <td className="r">
+                  {r.status === "NEEDS_ATTENTION" && (
+                    <button disabled={busy} onClick={() => run("환불 다시 시도", () => post(`/v1/refunds/${r.refundId}/retry`))}>
+                      다시 시도
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function ReversalCard(props: {
+  data: Overview;
+  busy: boolean;
+  run: (label: string, action: () => Promise<unknown>) => void;
+  notice: string | null;
+}) {
+  const { data, busy, run } = props;
+  const [eventId, setEventId] = useState("evt_answer_4_again");
+  const [reason, setReason] = useState("같은 호출이 두 번 청구됨");
+  const g = data.gateway;
+  return (
+    <section className="card">
+      <h2>
+        번복과 환불 {g && <span className="badge">결제 회사: {g.name === "fake" ? "가짜 (돈이 움직이지 않음)" : g.name}</span>}
+      </h2>
+      <p className="muted">
+        마감한 뒤에 더 청구한 것이 드러나면 청구서와 집계는 그대로 두고 차감 기록을 덧붙입니다. 이미 받은 돈이 다시 계산한 청구액보다
+        많으면 그 차이를 바로 환불합니다. 환불은 먼저 적어 두고 결제 회사를 부른 뒤 결과를 적으며, 같은 키로 다시 불러도 한 번만
+        환불됩니다.
+      </p>
+      <div className="buttons">
+        <input value={eventId} onChange={(e) => setEventId(e.target.value)} placeholder="event_id" aria-label="번복할 event_id" />
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="사유" aria-label="번복 사유" />
+        <button
+          disabled={busy || eventId.trim() === ""}
+          onClick={() => run("번복", () => post("/v1/reversals", { event_id: eventId.trim(), reason }))}
+        >
+          이 호출을 번복하기
+        </button>
+      </div>
+      {data.demoEnabled && g?.name === "fake" && (
+        <div className="buttons" style={{ marginTop: 8 }}>
+          <button className="warn" disabled={busy} onClick={() => run("이중 청구 보내기", () => post("/v1/demo/double-charge"))}>
+            4번 호출을 다른 event_id로 한 번 더 보내기
+          </button>
+          <button
+            className="warn"
+            disabled={busy}
+            onClick={() =>
+              run("환불 장애", () => post(`/v1/demo/gateway/refund-failure/${g.failingRefunds ? "off" : "on"}`))
+            }
+          >
+            {g.failingRefunds ? "결제 회사 환불 장애 끄기" : "결제 회사 환불 장애 켜기"}
+          </button>
+          <button
+            className="warn"
+            disabled={busy}
+            onClick={() => run("응답 유실 예약", () => post("/v1/demo/gateway/lose-next-refund-response"))}
+          >
+            다음 환불의 응답을 잃어버리게 하기
+          </button>
+        </div>
+      )}
+      {props.notice && <p className="notice">{props.notice}</p>}
+      {g && g.charged !== null && (
+        <p className="muted">
+          결제 회사 쪽 장부: 받은 돈 {g.charged.toLocaleString("ko-KR")}원, 돌려준 돈 {(g.refunded ?? 0).toLocaleString("ko-KR")}원.{" "}
+          {g.failingRefunds && <span className="warn-text">지금 환불 요청을 거절하는 중입니다. </span>}
+          {g.refundsNeedingAttention > 0 && (
+            <span className="warn-text">사람이 확인해야 하는 환불이 {g.refundsNeedingAttention}건 있습니다.</span>
+          )}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function InvoiceCard({
+  invoice,
+  settlement,
+  busy,
+  run,
+}: {
+  invoice: Invoice;
+  settlement?: Settlement;
+  busy: boolean;
+  run: (label: string, action: () => Promise<unknown>) => void;
+}) {
   return (
     <div className="invoice wide">
       <h4>
@@ -514,10 +708,11 @@ function InvoiceCard({ invoice }: { invoice: Invoice }) {
         <div>
           <span className="label">대사</span>
           <span className="value small">
-            {invoice.reconciliationStatus === "NOT_CHECKED" ? "확인 안 함 (준비 중)" : invoice.reconciliationStatus}
+            {invoice.reconciliationStatus === "MATCHED" ? "통과" : "마감 전에 만든 청구서"}
           </span>
         </div>
       </div>
+      {settlement && <SettlementBox s={settlement} busy={busy} run={run} />}
     </div>
   );
 }
