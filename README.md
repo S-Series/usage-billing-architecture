@@ -183,7 +183,7 @@ flowchart TD
 | 역할 | 저장소 | 맡는 일 |
 | --- | --- | --- |
 | 완충과 전달 | 디스크 기반 큐 (Kafka) | 피크 흡수, 순번 관리 |
-| 원본 보관 | 파일 버킷 (로컬 폴더로 시작) | 가공 전 이벤트 장기 보관, 대사의 정답지 |
+| 원본 보관 | 파일 버킷 (로컬 실행에서는 폴더) | 가공 전 이벤트 장기 보관, 대사의 정답지 |
 | 사전 집계 | 워커 프로세스 메모리 | DB 쓰기 횟수 절감 |
 | 정산 원장 | 관계형 DB (PostgreSQL) | 집계, 책갈피, 단가, 마감, 보정, 청구서, 고유 ID 제약 |
 
@@ -266,16 +266,18 @@ flowchart TD
 
 ### 확정
 
-5장부터 7장까지의 내용은 확정 사항입니다. 번호가 붙은 목록은 [04-decisions 2장](docs/04-decisions.md)에 있습니다(C-01 ~ C-31). 기술 스택은 아래와 같습니다.
+5장부터 7장까지의 내용은 확정 사항입니다. 번호가 붙은 목록은 [04-decisions 2장](docs/04-decisions.md)에 있습니다(C-01 ~ C-33). 기술 스택은 아래와 같습니다.
 
 | 영역 | 선택 |
 | --- | --- |
 | 화면 | React + TypeScript + Vite |
 | 서버 | Java 25 + Spring Boot (Spring Boot가 지원하는 최신 장기 지원 버전) |
 | 큐 | Kafka |
-| DB | PostgreSQL |
-| 원본 파일 | 로컬 폴더. 나중에 다른 저장소로 바꿔 끼울 수 있게 분리 |
+| DB | PostgreSQL. SQL을 직접 작성 (Spring JdbcClient) |
+| 원본 저장소 | 바꿔 끼울 수 있게 분리. 배포에서는 Object Storage, 로컬 실행에서는 폴더 |
 | 실행 | Docker |
+
+설계와 구현의 기준은 실제 배포 환경입니다. 로컬에서도 실행하지만, 접속 정보는 환경 변수로 받고 로컬 디스크에 의존하지 않으며 게이트웨이와 워커를 따로 띄우고 늘릴 수 있게 합니다. 배포처는 아직 정하지 않았습니다.
 
 ### 검토 중 (미확정)
 
@@ -310,7 +312,7 @@ flowchart TD
 | [01-ingestion](docs/01-ingestion.md) | 트래픽 가정, 수집과 완충, ACK, 멱등성, 책갈피 기반 장애 복구 |
 | [02-aggregation-billing](docs/02-aggregation-billing.md) | 사전 집계, 대형 고객, 롤업, 지연 이벤트와 마감, 대사, 격리, 금액 계산 분리 |
 | [03-data-model](docs/03-data-model.md) | 이벤트 스키마, 저장소 역할, 테이블 구조, 무중단 일 마감, TTL 정책 |
-| [04-decisions](docs/04-decisions.md) | 확정 결정 목록(C-01 ~ C-31), 검토 중인 사항 |
+| [04-decisions](docs/04-decisions.md) | 확정 결정 목록(C-01 ~ C-33), 검토 중인 사항 |
 | [05-scenario-data](docs/05-scenario-data.md) | 시연과 검증에 쓸 입력 데이터의 출처, 고객 배정, 사고 주입, 복사 규칙 |
 
 ### 학습 기록

@@ -68,7 +68,7 @@ flowchart TD
 | 계층 | 저장소 유형 | 핵심 역할 | 설계 이유 |
 | --- | --- | --- | --- |
 | 완충·전달 | Durable Queue (Kafka) | 200 MB/s 스파이크 흡수, Offset 관리, 다중 복제 | 순차 쓰기(Append-only) + 복제로 `fsync` 병목 없이 유실 방지 |
-| 원본 아카이브 | File Bucket / Object Storage (데이터 레이크). 이 프로젝트에서는 로컬 폴더로 시작하고 바꿔 끼울 수 있게 분리 | 월 260억 건 가공 전 Raw 이벤트 장기 보관 (단일 진실의 원천) | 초대용량 저비용 Key-Value 구조(`raw/YYYY/MM/DD/hour=HH/part-NNN.jsonl.gz`), 일/월 대사 시 날짜 경로별 고속 스캔 |
+| 원본 아카이브 | File Bucket / Object Storage (데이터 레이크). 로컬 실행에서는 폴더를 쓰고, 바꿔 끼울 수 있게 분리 | 월 260억 건 가공 전 Raw 이벤트 장기 보관 (단일 진실의 원천) | 초대용량 저비용 Key-Value 구조(`raw/YYYY/MM/DD/hour=HH/part-NNN.jsonl.gz`), 일/월 대사 시 날짜 경로별 고속 스캔 |
 | 고속 작업대 | 워커 프로세스 메모리 (별도 메모리 서버 없음) | 워커 사전 집계, 묶음 단위 적용 | DB 쓰기 횟수 절감 (장애 시 휘발 전제, 책갈피 다음부터 큐를 다시 읽어 복구). Redis는 쓰지 않음 |
 | 정산 원장 | 관계형 DB (PostgreSQL) | 중복 검사(TTL 파티션), 집계/롤업, 책갈피, 단가 버전, 마감, 보정, 청구서 | **① ACID 트랜잭션**, **② DB 엔진 레벨 `UNIQUE` 제약**, **③ 다중 테이블 `JOIN` 및 고정소수점(`NUMERIC`) 정확 연산** |
 
@@ -127,6 +127,6 @@ erDiagram
 
 언어 독립적인 아키텍처 및 데이터 모델 뼈대(`01 ~ 03 문서`)가 완성되었습니다. 다음 단계에서는 실제 구현과 검증 하네스 구축을 위해 아래 항목을 결정합니다.
 
-- **주력 언어 및 인프라 스택 (확정)**: 서버는 Java 25 + Spring Boot, 큐는 Kafka, RDB는 PostgreSQL, 화면은 React + TypeScript + Vite, 실행은 Docker. 원본 파일은 로컬 폴더에 두되 나중에 Object Storage로 바꿔 끼울 수 있게 분리
+- **주력 언어 및 인프라 스택 (확정)**: 서버는 Java 25 + Spring Boot, 큐는 Kafka, RDB는 PostgreSQL, 화면은 React + TypeScript + Vite, 실행은 Docker. DB 접근은 SQL을 직접 작성(Spring JdbcClient). 원본 저장소는 바꿔 끼울 수 있게 분리하고 배포에서는 Object Storage, 로컬 실행에서는 폴더를 사용. 설계와 구현의 기준은 실제 배포 환경
 - **물리 DDL 및 인덱스 설계**: 선정한 RDB 기준 파티셔닝 및 복합 인덱스 SQL 작성
 - **M1 ~ M4 단계별 구현 및 V-01 ~ V-13 자동화 장애 검증 실행**
