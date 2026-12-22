@@ -229,7 +229,18 @@ public class UsageWorker {
 		}
 	}
 
+	/** 시연용 초기화 뒤에 부른다. 조금 전에 본 event_id의 기억을 버린다. 워커 스레드가 다음 이벤트를 볼 때 반영된다. */
+	public void forgetRecentEventIds() {
+		forgetRequested = true;
+	}
+
+	private volatile boolean forgetRequested;
+
 	private void accept(TopicPartition tp, Pending p, ConsumerRecord<String, String> r, long now) {
+		if (forgetRequested) {
+			forgetRequested = false;
+			recent.values().forEach(RecentEventIds::clear);
+		}
 		if (!p.hasRecords()) {
 			p.firstAddedAtMillis = now;
 		}

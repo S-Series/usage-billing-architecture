@@ -22,7 +22,8 @@ import dev.usagebilling.AppProperties;
 @Component
 public class QueueStats implements DisposableBean {
 
-	public record Partition(int partition, long endOffset, long bookmark, long applied, long duplicates) {
+	public record Partition(int partition, long endOffset, long bookmark, long applied, long duplicates,
+			long baseline) {
 	}
 
 	public record Queue(long accepted, long consumed, long waiting, long applied, long duplicates,
@@ -47,19 +48,20 @@ public class QueueStats implements DisposableBean {
 		var ends = admin.listOffsets(request).all().get(5, TimeUnit.SECONDS);
 		Map<Integer, long[]> rows = new HashMap<>();
 		jdbc.sql("""
-				SELECT partition_no, next_offset, applied_count, duplicate_count
+				SELECT partition_no, next_offset, applied_count, duplicate_count, baseline_offset
 				  FROM queue_offsets WHERE topic = :topic
 				""")
 			.param("topic", props.topic())
-			.query((rs, n) -> rows.put(rs.getInt(1), new long[] { rs.getLong(2), rs.getLong(3), rs.getLong(4) }))
+			.query((rs, n) -> rows.put(rs.getInt(1), new long[] { rs.getLong(2), rs.getLong(3), rs.getLong(4), rs.getLong(5) }))
 			.list();
-		long[] none = new long[3];
+		long[] none = new long[4];
 		List<Partition> partitions = ends.entrySet().stream().map(e -> {
 			long[] row = rows.getOrDefault(e.getKey().partition(), none);
-			return new Partition(e.getKey().partition(), e.getValue().offset(), row[0], row[1], row[2]);
+			return new Partition(e.getKey().partition(), e.getValue().offset(), row[0], row[1], row[2], row[3]);
 		}).sorted(Comparator.comparingInt(Partition::partition)).toList();
-		long accepted = partitions.stream().mapToLong(Partition::endOffset).sum();
-		long consumed = partitions.stream().mapToLong(Partition::bookmark).sum();
+		// 건수는 기준점(시연용 초기화가 적어 둔 위치) 뒤의 것만 센다.
+		long accepted = partitions.stream().mapToLong(p -> Math.max(0, p.endOffset() - p.baseline())).sum();
+		long consumed = partitions.stream().mapToLong(p -> Math.max(0, p.bookmark() - p.baseline())).sum();
 		return new Queue(accepted, consumed, accepted - consumed,
 				partitions.stream().mapToLong(Partition::applied).sum(),
 				partitions.stream().mapToLong(Partition::duplicates).sum(), partitions);

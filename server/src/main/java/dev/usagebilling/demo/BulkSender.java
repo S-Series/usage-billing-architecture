@@ -125,6 +125,13 @@ public class BulkSender {
 						cancelled && sent.get() < requested, sendSeconds, totalSeconds, source);
 	}
 
+	/** 지난 대량 전송의 진행 표시를 지운다. */
+	public synchronized void forget() {
+		if (!isActive()) {
+			state = null;
+		}
+	}
+
 	/** 대량 전송으로 생긴 가상 고객의 기록만 지운다. */
 	public synchronized Map<String, Object> clear() {
 		int events = jdbc.sql("DELETE FROM processed_events WHERE event_id LIKE 'bulk-%'").update();

@@ -123,6 +123,30 @@ public class LocalFolderArchive implements RawArchive {
 	}
 
 	/**
+	 * 시연용. 보관한 이벤트를 모두 지운다. 구역별 다음 위치는 그대로 두어, 큐의 예전 이벤트를 다시 보관하지 않는다.
+	 * @return 지운 파일 수
+	 */
+	public long clearRaw() {
+		Path raw = root.resolve("raw");
+		if (!Files.isDirectory(raw)) {
+			return 0;
+		}
+		long files = 0;
+		try (Stream<Path> paths = Files.walk(raw)) {
+			for (Path p : paths.sorted(java.util.Comparator.reverseOrder()).toList()) {
+				if (Files.isRegularFile(p)) {
+					files++;
+				}
+				Files.delete(p);
+			}
+		}
+		catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+		return files;
+	}
+
+	/**
 	 * 시연용. 조건에 맞는 줄을 보관소에서 뺀다. 가상 고객의 대량 전송 기록을 지울 때만 쓴다.
 	 * @return 뺀 줄 수
 	 */

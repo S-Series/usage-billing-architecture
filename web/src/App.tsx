@@ -149,9 +149,30 @@ export default function App() {
                 <button disabled={busy} onClick={() => run("늦은 사용량 보내기", () => post("/v1/demo/late-event"))}>
                   1월에 쓴 늦은 사용량 1건 보내기
                 </button>
+                <button
+                  className="warn"
+                  disabled={busy || data.bulk?.state === "SENDING" || data.bulk?.state === "CATCHING_UP"}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "시연 데이터를 모두 지우고 처음 상태로 돌립니다.\n\n지워지는 것: 사용량과 집계, 청구서, 마감 기록, 결제와 환불 기록, 번복 기록, 대사 결과, 원본 보관소\n남는 것: 단가표와 고객\n\n되돌릴 수 없습니다. 결제 회사(토스) 쪽에 남은 결제와 취소 기록은 지워지지 않습니다. 지울까요?",
+                      )
+                    ) {
+                      run("완전 초기화", () => post("/v1/demo/reset"));
+                    }
+                  }}
+                >
+                  완전 초기화
+                </button>
               </div>
             ) : (
               <p className="muted">시연 조작은 서버를 APP_DEMO_ENABLED=true 로 띄웠을 때만 켜집니다.</p>
+            )}
+            {data.demoEnabled && (
+              <p className="muted">
+                완전 초기화는 시연 데이터를 모두 지우고 단가표와 고객만 남깁니다. 큐에 기다리는 건이 있거나 대량 전송 중이면 받지
+                않습니다. 결제 회사(토스) 쪽에 남은 결제와 취소 기록은 지워지지 않습니다.
+              </p>
             )}
             {notice && <p className="notice">{notice}</p>}
           </section>
@@ -209,7 +230,7 @@ export default function App() {
             data={data}
             busy={busy}
             run={run}
-            notice={notice && /결제|고객 B/.test(notice) ? notice : null}
+            notice={notice && /결제|고객 B|오류 청구/.test(notice) ? notice : null}
           />
 
           <ReversalCard
@@ -623,6 +644,9 @@ function PaymentCard(props: {
   notice: string | null;
 }) {
   const { data, busy, run } = props;
+  const [wrongTotal, setWrongTotal] = useState(16000);
+  const [wrongPart, setWrongPart] = useState(1000);
+  const wrongOk = wrongPart >= 1 && wrongTotal - 2 * wrongPart >= 2 && wrongTotal <= 10_000_000;
   const g = data.gateway;
   if (!g) return null;
   const won = (n: number | undefined) => `${(n ?? 0).toLocaleString("ko-KR")}원`;
@@ -722,6 +746,46 @@ function PaymentCard(props: {
             </button>
           )}
         </div>
+      )}
+      {data.demoEnabled && (
+        <div className="buttons" style={{ marginTop: 8, alignItems: "center" }}>
+          <span>오류 청구 시연: 청구액</span>
+          <input
+            type="number"
+            min={4}
+            step={1000}
+            value={wrongTotal}
+            onChange={(e) => setWrongTotal(Math.floor(Number(e.target.value)))}
+            style={{ width: 90 }}
+          />
+          <span>원 가운데 잘못 청구된</span>
+          <input
+            type="number"
+            min={1}
+            step={100}
+            value={wrongPart}
+            onChange={(e) => setWrongPart(Math.floor(Number(e.target.value)))}
+            style={{ width: 80 }}
+          />
+          <span>원</span>
+          <button
+            disabled={busy || !wrongOk}
+            onClick={() =>
+              run("오류 청구 이벤트 보내기", () => post(`/v1/demo/wrong-charge?total=${wrongTotal}&wrong=${wrongPart}`))
+            }
+          >
+            세 번째 고객(tenant_C) 이벤트 4건 보내기
+          </button>
+        </div>
+      )}
+      {data.demoEnabled && (
+        <p className="muted">
+          tenant_C의 1월 호출 세 건에 마지막 호출이 다른 event_id로 한 번 더 들어옵니다. 1월을 마감하면 청구액이{" "}
+          {wrongOk ? wrongTotal.toLocaleString("ko-KR") : "?"}원이 되고, 결제한 뒤 evt_c_{wrongTotal}_{wrongPart}_3_again을
+          번복하면 {wrongOk ? wrongPart.toLocaleString("ko-KR") : "?"}원이 환불되어 맞는 금액{" "}
+          {wrongOk ? (wrongTotal - wrongPart).toLocaleString("ko-KR") : "?"}원이 남습니다. 금액은 써넣는 것이 아니라 그만큼의
+          토큰을 보내서 만듭니다.
+        </p>
       )}
       {data.demoEnabled && (
         <p className="muted">

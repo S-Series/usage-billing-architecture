@@ -132,6 +132,65 @@ public class DemoController {
 		return Map.of("sent", lines.size(), "accepted", accepted);
 	}
 
+	/**
+	 * 오류 청구 시연. 세 번째 고객(tenant_C)의 1월 호출을 보낸다. 마지막 호출은 같은 내용이 다른 event_id로
+	 * 한 번 더 들어와 두 번 청구된다. 청구액은 total원이 되고 그 가운데 wrong원이 잘못 청구된 몫이다.
+	 * 금액은 넣지 않는다. 4-hydrogen 입력 토큰 단가(0.02원)로 그 금액이 나오는 토큰 수를 보낼 뿐이다.
+	 */
+	@PostMapping("/v1/demo/wrong-charge")
+	public ResponseEntity<Map<String, Object>> sendWrongCharge(
+			@org.springframework.web.bind.annotation.RequestParam(defaultValue = "16000") long total,
+			@org.springframework.web.bind.annotation.RequestParam(defaultValue = "1000") long wrong) throws Exception {
+		if (wrong < 1 || total - 2 * wrong < 2 || total > 10_000_000) {
+			return ResponseEntity.badRequest()
+				.body(Map.of("error", "청구액은 잘못 청구된 금액의 두 배보다 2원 이상 커야 하고 1,000만 원 이하여야 합니다"));
+		}
+		synchronized (this) {
+			long seeded = jdbc.sql("SELECT count(*) FROM tenants WHERE tenant_id = 'tenant_A'")
+				.query(Long.class)
+				.single();
+			if (seeded == 0) {
+				new ResourceDatabasePopulator(new ClassPathResource("demo/answer-table/seed.sql")).execute(dataSource);
+			}
+			jdbc.sql("INSERT INTO tenants (tenant_id, name) VALUES ('tenant_C', '고객 C') ON CONFLICT DO NOTHING").update();
+		}
+		// 바르게 청구될 몫: 두 번 들어온 호출 한 번(wrong)과 나머지를 둘로 나눈 호출 두 건.
+		long rest = total - 2 * wrong;
+		long first = rest / 2;
+		String prefix = "evt_c_" + total + "_" + wrong + "_";
+		List<Object[]> calls = List.of(new Object[] { prefix + "1", first, "2026-01-06T02:00:00Z" },
+				new Object[] { prefix + "2", rest - first, "2026-01-13T05:30:00Z" },
+				new Object[] { prefix + "3", wrong, "2026-01-21T08:00:00Z" },
+				new Object[] { prefix + "3_again", wrong, "2026-01-21T08:00:00Z" });
+		int accepted = 0;
+		for (Object[] call : calls) {
+			java.time.Instant started = java.time.Instant.parse((String) call[2]);
+			// 0.02원짜리 토큰 50개가 1원이다.
+			UsageEvent event = new UsageEvent("v1", (String) call[0], "tenant_C", "4-hydrogen",
+					new UsageEvent.Usage((Long) call[1] * 50, 0), started, started.plusSeconds(20),
+					UsageEvent.Status.SUCCEEDED, null, null);
+			if (ingest.accept(event)) {
+				accepted++;
+			}
+		}
+		return ResponseEntity.ok(Map.of("sent", calls.size(), "accepted", accepted, "tenantId", "tenant_C", "total",
+				total, "wrong", wrong, "duplicateEventId", prefix + "3_again"));
+	}
+
+	/** 시연 데이터를 모두 지우고 처음 상태로 돌린다. 단가표와 고객은 남는다. */
+	@PostMapping("/v1/demo/reset")
+	public ResponseEntity<Object> reset() throws Exception {
+		try {
+			return ResponseEntity.ok(reset.reset());
+		}
+		catch (DemoReset.NotNow e) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
+		}
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private DemoReset reset;
+
 	/** 가짜 결제 회사가 환불 요청을 거절하게 하거나, 다시 받게 한다. */
 	@PostMapping("/v1/demo/gateway/refund-failure/{state}")
 	public Map<String, Object> refundFailure(@PathVariable String state) {

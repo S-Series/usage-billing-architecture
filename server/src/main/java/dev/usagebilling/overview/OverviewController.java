@@ -108,7 +108,7 @@ public class OverviewController {
 		long behind = 0;
 		for (QueueStats.Partition p : queue.partitions()) {
 			long next = rawArchive.nextOffset(p.partition());
-			archived += next;
+			archived += Math.max(0, next - p.baseline());
 			behind += Math.max(0, p.endOffset() - next);
 		}
 		dev.usagebilling.archive.Archiver a = archiver.getIfAvailable();
