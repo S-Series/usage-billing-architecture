@@ -1,0 +1,17 @@
+# 실행 중 생기는 파일
+.idea/
+.vscode/
+*.log
+
+# 빌드 결과
+build/
+.gradle/
+node_modules/
+dist/
+
+# 로컬 데이터 (원본 보관 폴더, 내려받은 데이터)
+data/
+
+# 환경 설정
+.env
+.claude/settings.local.json
