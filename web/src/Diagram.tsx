@@ -110,7 +110,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
         )}
         {workers.map((w, wi) => {
           const x = workerX(wi);
-          const state = !w.running ? "멈춤" : workerRate[wi] > 0 ? "처리 중" : "정상";
+          const state = w.killed ? "죽음" : !w.running ? "멈춤" : workerRate[wi] > 0 ? "처리 중" : "정상";
           return (
             <Box key={w.name} x={x} y={300} w={workerW} h={84} title={`워커 ${wi + 1}`} state={state} tone={w.running ? "ok" : "stop"} compact>
               <text x={x + 8} y={358} className="small">
@@ -152,7 +152,8 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
         읽고 지나간 {n(data.queue.consumed)}건 = 반영 {n(data.worker.distinctEvents)}건 + 중복으로 걸러짐 {n(data.worker.duplicatesDropped)}건
       </p>
       <p className="muted legend">
-        구역 상태: 정상(기다리는 건 없음), 밀림(워커가 따라잡는 중), 대기(맡은 워커가 없어 기다리는 중).{" "}
+        구역 상태: 정상(기다리는 건 없음), 밀림(워커가 따라잡는 중), 대기(맡은 워커가 없어 기다리는 중).
+        워커를 죽이면 큐가 응답이 끊긴 것을 알아차린 뒤(약 10초) 남은 워커가 그 구역을 이어받습니다.{" "}
         {flowing
           ? `움직이는 점 하나 = 초당 ${n(unit)}건이고, 점의 수는 지금 처리량에 비례합니다.`
           : "데이터가 흐를 때만 화살표 위로 점이 움직입니다."}

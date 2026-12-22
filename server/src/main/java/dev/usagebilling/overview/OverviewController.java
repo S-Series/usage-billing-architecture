@@ -18,7 +18,7 @@ import dev.usagebilling.worker.WorkerGroup;
 @RestController
 public class OverviewController {
 
-	public record WorkerInfo(String name, boolean running, List<Integer> partitions) {
+	public record WorkerInfo(String name, boolean running, boolean killed, List<Integer> partitions) {
 	}
 
 	/** @param running 한 대라도 돌고 있으면 true */
@@ -72,7 +72,7 @@ public class OverviewController {
 		List<WorkerInfo> infos = group == null ? List.of()
 				: group.workers()
 					.stream()
-					.map(w -> new WorkerInfo(w.name(), w.isRunning(), w.assignedPartitions()))
+					.map(w -> new WorkerInfo(w.name(), w.isRunning(), w.isKilled(), w.assignedPartitions()))
 					.toList();
 		return new Overview(demoEnabled, queue,
 				new Worker(group != null, group != null && group.isRunning(), infos, queue.applied(),

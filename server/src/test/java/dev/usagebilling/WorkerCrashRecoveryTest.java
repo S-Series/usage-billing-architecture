@@ -163,10 +163,7 @@ class WorkerCrashRecoveryTest {
 	private Process startWorker(String name) throws Exception {
 		String java = ProcessHandle.current().info().command().orElseThrow();
 		File log = new File("build/worker-" + tenant + "-" + name + ".log");
-		ProcessBuilder pb = new ProcessBuilder(java, "-jar", System.getProperty("app.jar"),
-				// 죽은 워커를 큐가 빨리 알아차리게 한다. 기본값(45초)이면 시험이 그만큼 기다린다.
-				"--spring.kafka.consumer.properties[session.timeout.ms]=10000",
-				"--spring.kafka.consumer.properties[heartbeat.interval.ms]=2000");
+		ProcessBuilder pb = new ProcessBuilder(java, "-jar", System.getProperty("app.jar"));
 		String url = postgres.getJdbcUrl();
 		Map<String, String> env = pb.environment();
 		env.put("DB_URL", url + (url.contains("?") ? "&" : "?") + "ApplicationName=" + WORKER_APP_NAME);

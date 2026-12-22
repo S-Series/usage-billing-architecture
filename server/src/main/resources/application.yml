@@ -18,6 +18,9 @@ spring:
       enable-auto-commit: false
       max-poll-records: ${APP_WORKER_MAX_BATCH:2000}
       properties:
+        # 워커의 응답이 이 시간 동안 끊기면 큐가 그 워커의 구역을 다른 워커에게 넘긴다.
+        session.timeout.ms: ${APP_WORKER_SESSION_TIMEOUT_MS:10000}
+        heartbeat.interval.ms: ${APP_WORKER_HEARTBEAT_MS:3000}
         # 책갈피는 DB에 둔다. 읽을 위치는 워커가 DB에서 가져와 직접 지정한다.
         auto.offset.reset: none
 

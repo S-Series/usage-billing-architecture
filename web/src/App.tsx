@@ -90,6 +90,18 @@ export default function App() {
                       워커 모두 다시 켜기
                     </button>
                   ))}
+                {data.worker.workers.length > 1 &&
+                  data.worker.workers.map((w, i) =>
+                    w.running ? (
+                      <button key={w.name} disabled={busy} className="warn" onClick={() => run(`워커 ${i + 1} 강제 종료`, () => post(`/v1/demo/worker/${i + 1}/kill`))}>
+                        워커 {i + 1} 죽이기
+                      </button>
+                    ) : (
+                      <button key={w.name} disabled={busy} onClick={() => run(`워커 ${i + 1} 되살리기`, () => post(`/v1/demo/worker/${i + 1}/start`))}>
+                        워커 {i + 1} 되살리기
+                      </button>
+                    ),
+                  )}
                 {[1000, 10000, 100000, 1000000].map((count) => (
                   <button
                     key={count}

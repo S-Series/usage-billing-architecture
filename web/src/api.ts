@@ -36,7 +36,7 @@ export type Overview = {
   worker: {
     present: boolean;
     running: boolean;
-    workers: { name: string; running: boolean; partitions: number[] }[];
+    workers: { name: string; running: boolean; killed: boolean; partitions: number[] }[];
     distinctEvents: number; duplicatesDropped: number;
   };
   usage: {

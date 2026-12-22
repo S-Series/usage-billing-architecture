@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.apache.kafka.clients.consumer.CloseOptions;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRebalanceListener;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -68,6 +69,7 @@ public class UsageWorker {
 	private final Map<TopicPartition, RecentEventIds> recent = new HashMap<>();
 
 	private volatile boolean running;
+	private volatile boolean killed;
 	private volatile List<Integer> assigned = List.of();
 	private volatile Consumer<String, String> consumer;
 	private Thread thread;
@@ -91,6 +93,7 @@ public class UsageWorker {
 		}
 		pending.clear();
 		recent.clear();
+		killed = false;
 		running = true;
 		thread = new Thread(this::run, name);
 		thread.start();
@@ -112,6 +115,23 @@ public class UsageWorker {
 		}
 	}
 
+	/**
+	 * 시연용. 프로세스가 갑자기 죽은 것처럼 멈춘다. 저장하지 않은 묶음은 버리고, 큐에는 떠난다고 알리지 않는다.
+	 * 큐는 응답이 끊긴 것을 보고 정해진 시간 뒤에야 이 워커의 구역을 다른 워커에게 넘긴다.
+	 */
+	public synchronized void kill() {
+		if (!running) {
+			return;
+		}
+		killed = true;
+		stop();
+	}
+
+	/** 강제로 죽은 상태면 true. 정상적으로 멈춘 것과 구분한다. */
+	public boolean isKilled() {
+		return killed;
+	}
+
 	public boolean isRunning() {
 		return running;
 	}
@@ -126,7 +146,8 @@ public class UsageWorker {
 	}
 
 	private void run() {
-		try (Consumer<String, String> c = consumerFactory.createConsumer(props.worker().groupId(), null)) {
+		Consumer<String, String> c = consumerFactory.createConsumer(props.worker().groupId(), null);
+		try {
 			consumer = c;
 			c.subscribe(List.of(props.topic()), new ConsumerRebalanceListener() {
 				@Override
@@ -183,6 +204,18 @@ public class UsageWorker {
 			running = false;
 			consumer = null;
 			assigned = List.of();
+			try {
+				if (killed) {
+					c.close(CloseOptions.timeout(Duration.ZERO)
+						.withGroupMembershipOperation(CloseOptions.GroupMembershipOperation.REMAIN_IN_GROUP));
+				}
+				else {
+					c.close();
+				}
+			}
+			catch (Exception e) {
+				log.warn("closing consumer of {} failed: {}", name, e.toString());
+			}
 		}
 	}
 

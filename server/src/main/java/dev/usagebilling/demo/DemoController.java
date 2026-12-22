@@ -13,12 +13,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.event.UsageEvent;
 import dev.usagebilling.ingest.IngestService;
+import dev.usagebilling.worker.UsageWorker;
 import dev.usagebilling.worker.WorkerGroup;
 import tools.jackson.databind.ObjectMapper;
 
@@ -110,6 +112,27 @@ public class DemoController {
 	@PostMapping("/v1/demo/worker/start")
 	public ResponseEntity<Map<String, Object>> startWorker() {
 		return withWorker(WorkerGroup::start);
+	}
+
+	/** 워커 한 대를 강제로 죽인다. 번호는 1부터. */
+	@PostMapping("/v1/demo/worker/{number}/kill")
+	public ResponseEntity<Map<String, Object>> killOne(@PathVariable int number) {
+		return withOne(number, UsageWorker::kill);
+	}
+
+	@PostMapping("/v1/demo/worker/{number}/start")
+	public ResponseEntity<Map<String, Object>> startOne(@PathVariable int number) {
+		return withOne(number, UsageWorker::start);
+	}
+
+	private ResponseEntity<Map<String, Object>> withOne(int number, java.util.function.Consumer<UsageWorker> action) {
+		WorkerGroup group = worker.getIfAvailable();
+		if (group == null || number < 1 || number > group.workers().size()) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "no such worker"));
+		}
+		UsageWorker w = group.workers().get(number - 1);
+		action.accept(w);
+		return ResponseEntity.ok(Map.of("name", w.name(), "running", w.isRunning()));
 	}
 
 	private ResponseEntity<Map<String, Object>> withWorker(java.util.function.Consumer<WorkerGroup> action) {
