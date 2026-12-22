@@ -27,6 +27,11 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      # 큐의 기록을 컨테이너 밖에 둔다. 컨테이너를 다시 만들어도 큐와 DB의 책갈피가 어긋나지 않는다.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafkadata:/var/lib/kafka/data
 
 volumes:
   pgdata:
+  kafkadata:

@@ -162,8 +162,18 @@ public class UsageWorker {
 
 				@Override
 				public void onPartitionsAssigned(Collection<TopicPartition> partitions) {
+					Map<TopicPartition, Long> ends = c.endOffsets(partitions);
 					for (TopicPartition tp : partitions) {
 						long offset = writer.loadOrInitOffset(tp.topic(), tp.partition());
+						if (offset > ends.getOrDefault(tp, Long.MAX_VALUE)) {
+							// 큐가 새로 만들어졌는데 DB의 책갈피는 예전 큐의 위치를 가리킨다.
+							// 조용히 맞춰 읽으면 건너뛰거나 다시 읽게 되므로 읽지 않고 멈춘다.
+							log.error("bookmark {} of {} is beyond the end of the queue ({}). "
+									+ "The queue was replaced; reset the bookmarks before starting the worker.",
+									offset, tp, ends.get(tp));
+							running = false;
+							return;
+						}
 						c.seek(tp, offset);
 						pending.put(tp, new Pending(offset));
 						recent.put(tp, new RecentEventIds(props.worker().dedupeMemorySeconds() * 1000));
