@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.demo.BulkSender;
+import dev.usagebilling.reconcile.ReconciliationService;
 import dev.usagebilling.worker.WorkerGroup;
 
 /**
@@ -45,8 +46,33 @@ public class OverviewController {
 			BigDecimal totalAmount, String reconciliationStatus, List<InvoiceLine> lines) {
 	}
 
+	/** 원본 보관소. behind는 큐에 들어왔지만 아직 보관하지 않은 건수. */
+	public record Archive(boolean present, boolean running, long archived, long behind, long sizeBytes) {
+	}
+
 	public record Overview(boolean demoEnabled, QueueStats.Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
-			BulkSender.Status bulk) {
+			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations) {
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private dev.usagebilling.archive.RawArchive rawArchive;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.archive.Archiver> archiver;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ReconciliationService reconciliation;
+
+	private Archive archive(QueueStats.Queue queue) {
+		long archived = 0;
+		long behind = 0;
+		for (QueueStats.Partition p : queue.partitions()) {
+			long next = rawArchive.nextOffset(p.partition());
+			archived += next;
+			behind += Math.max(0, p.endOffset() - next);
+		}
+		dev.usagebilling.archive.Archiver a = archiver.getIfAvailable();
+		return new Archive(a != null, a != null && a.isRunning(), archived, behind, rawArchive.sizeBytes());
 	}
 
 	private final QueueStats queueStats;
@@ -78,7 +104,8 @@ public class OverviewController {
 				new Worker(group != null, group != null && group.isRunning(), infos, queue.applied(),
 						queue.duplicates()),
 				usage(),
-				invoices(), bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null));
+				invoices(), bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null), archive(queue),
+				reconciliation.latest(5));
 	}
 
 	private Usage usage() {

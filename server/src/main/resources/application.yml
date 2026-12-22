@@ -35,6 +35,10 @@ app:
     ingest: ${APP_ROLE_INGEST:true}
     worker: ${APP_ROLE_WORKER:true}
     billing: ${APP_ROLE_BILLING:true}
+    archiver: ${APP_ROLE_ARCHIVER:true}
+  archive:
+    # 원본 보관소. 로컬에서는 폴더, 배포에서는 Object Storage로 바꿔 끼운다.
+    dir: ${APP_ARCHIVE_DIR:../data/archive}
   worker:
     group-id: ${APP_WORKER_GROUP:usage-workers}
     # 이 프로그램 안에서 띄우는 워커 수. 워커 프로그램을 여러 개 띄워 늘릴 수도 있다.

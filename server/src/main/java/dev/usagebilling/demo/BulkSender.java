@@ -60,6 +60,7 @@ public class BulkSender {
 	private final QueueStats queueStats;
 	private final Clock clock;
 	private final Path dataFile;
+	private final dev.usagebilling.archive.LocalFolderArchive archive;
 	private Recorded recorded;
 	private boolean recordedLoaded;
 
@@ -76,7 +77,8 @@ public class BulkSender {
 	private volatile String source;
 
 	public BulkSender(IngestService ingest, JdbcClient jdbc, QueueStats queueStats, Clock clock,
-			@Value("${app.demo.data-file:}") String dataFile) {
+			dev.usagebilling.archive.LocalFolderArchive archive, @Value("${app.demo.data-file:}") String dataFile) {
+		this.archive = archive;
 		this.ingest = ingest;
 		this.jdbc = jdbc;
 		this.queueStats = queueStats;
@@ -127,8 +129,10 @@ public class BulkSender {
 	public synchronized Map<String, Object> clear() {
 		int events = jdbc.sql("DELETE FROM processed_events WHERE event_id LIKE 'bulk-%'").update();
 		int usage = jdbc.sql("DELETE FROM usage_sharded WHERE tenant_id LIKE 'vt\\_%'").update();
+		// 원본에서도 함께 뺀다. 한쪽에만 남으면 대사가 어긋난 것으로 본다.
+		long archived = archive.removeLines(line -> line.contains("\"event_id\":\"bulk-"));
 		state = null;
-		return Map.of("deletedEventIds", events, "deletedUsageRows", usage);
+		return Map.of("deletedEventIds", events, "deletedUsageRows", usage, "deletedArchiveLines", archived);
 	}
 
 	private void run(long id, int count) {

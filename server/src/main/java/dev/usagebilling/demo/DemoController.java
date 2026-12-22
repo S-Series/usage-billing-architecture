@@ -114,6 +114,50 @@ public class DemoController {
 		return withWorker(WorkerGroup::start);
 	}
 
+	/**
+	 * 집계 한 행에 토큰 1개를 몰래 더한다. 대사가 이것을 찾아내는지 보기 위한 것이다.
+	 * 가상 고객의 행을 먼저 고르고, 없으면 아무 행이나 고른다.
+	 */
+	@PostMapping("/v1/demo/drift")
+	public Map<String, Object> drift() {
+		return jdbc.sql("""
+				UPDATE usage_sharded u SET amount = u.amount + 1
+				  FROM (SELECT * FROM usage_sharded
+				         ORDER BY (tenant_id LIKE 'vt\\_%') DESC, ingested_date DESC, tenant_id LIMIT 1) k
+				 WHERE u.tenant_id = k.tenant_id AND u.model = k.model AND u.metric_type = k.metric_type
+				   AND u.status = k.status AND u.started_hour = k.started_hour AND u.period_id = k.period_id
+				   AND u.ingested_date = k.ingested_date AND u.shard_id = k.shard_id
+				RETURNING u.tenant_id, u.model, u.metric_type, u.status, u.started_hour, u.period_id,
+				          u.ingested_date, u.shard_id
+				""").query((rs, n) -> {
+			Object[] key = new Object[8];
+			for (int c = 0; c < 8; c++) {
+				key[c] = rs.getObject(c + 1);
+			}
+			drifted = key;
+			return Map.<String, Object>of("tenantId", rs.getString(1), "model", rs.getString(2), "metricType",
+					rs.getString(3), "startedHour", rs.getTimestamp(5).toInstant().toString());
+		}).optional().orElse(Map.of("error", "no usage rows"));
+	}
+
+	/** 몰래 더한 토큰 1개를 다시 뺀다. */
+	@PostMapping("/v1/demo/drift/undo")
+	public Map<String, Object> undoDrift() {
+		Object[] key = drifted;
+		if (key == null) {
+			return Map.of("undone", false);
+		}
+		int n = jdbc.sql("""
+				UPDATE usage_sharded SET amount = amount - 1
+				 WHERE tenant_id = ? AND model = ? AND metric_type = ? AND status = ? AND started_hour = ?
+				   AND period_id = ? AND ingested_date = ? AND shard_id = ? AND amount > 0
+				""").params(key).update();
+		drifted = null;
+		return Map.of("undone", n == 1);
+	}
+
+	private volatile Object[] drifted;
+
 	/** 워커 한 대를 강제로 죽인다. 번호는 1부터. */
 	@PostMapping("/v1/demo/worker/{number}/kill")
 	public ResponseEntity<Map<String, Object>> killOne(@PathVariable int number) {

@@ -166,6 +166,8 @@ class WorkerCrashRecoveryTest {
 		ProcessBuilder pb = new ProcessBuilder(java, "-jar", System.getProperty("app.jar"));
 		String url = postgres.getJdbcUrl();
 		Map<String, String> env = pb.environment();
+		// 이 시험은 워커만 본다. 원본 보관은 끈다.
+		env.put("APP_ROLE_ARCHIVER", "false");
 		env.put("DB_URL", url + (url.contains("?") ? "&" : "?") + "ApplicationName=" + WORKER_APP_NAME);
 		env.put("DB_USER", postgres.getUsername());
 		env.put("DB_PASSWORD", postgres.getPassword());
