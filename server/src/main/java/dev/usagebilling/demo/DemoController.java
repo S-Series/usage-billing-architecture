@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.event.UsageEvent;
 import dev.usagebilling.ingest.IngestService;
+import dev.usagebilling.payment.FakePaymentGateway;
 import dev.usagebilling.worker.UsageWorker;
 import dev.usagebilling.worker.WorkerGroup;
 import tools.jackson.databind.ObjectMapper;
@@ -85,6 +86,45 @@ public class DemoController {
 				UsageEvent.Status.SUCCEEDED, null, null);
 		return Map.of("eventId", eventId, "accepted", ingest.accept(event));
 	}
+
+	/**
+	 * 정답표 4번 호출과 내용이 같은 이벤트를 다른 event_id로 한 번 더 보낸다.
+	 * event_id가 달라 중복으로 걸러지지 않고 두 번 청구된다. 번복으로 되돌릴 대상이다.
+	 */
+	@PostMapping("/v1/demo/double-charge")
+	public Map<String, Object> sendDoubleCharge() {
+		UsageEvent event = new UsageEvent("v1", DOUBLE_CHARGE_EVENT_ID, "tenant_A", "4-hydrogen",
+				new UsageEvent.Usage(417, 276), java.time.Instant.parse("2026-01-20T12:00:00Z"),
+				java.time.Instant.parse("2026-01-20T12:00:09Z"), UsageEvent.Status.SUCCEEDED, null, null);
+		return Map.of("eventId", DOUBLE_CHARGE_EVENT_ID, "accepted", ingest.accept(event));
+	}
+
+	public static final String DOUBLE_CHARGE_EVENT_ID = "evt_answer_4_again";
+
+	/** 가짜 결제 회사가 환불 요청을 거절하게 하거나, 다시 받게 한다. */
+	@PostMapping("/v1/demo/gateway/refund-failure/{state}")
+	public Map<String, Object> refundFailure(@PathVariable String state) {
+		FakePaymentGateway gateway = fakeGateway.getIfAvailable();
+		if (gateway == null) {
+			return Map.of("error", "가짜 결제 회사를 쓰고 있지 않습니다");
+		}
+		gateway.setFailRefunds(state.equals("on"));
+		return Map.of("failingRefunds", gateway.isFailingRefunds());
+	}
+
+	/** 가짜 결제 회사가 다음 환불 한 번을 처리는 하되 응답을 잃어버리게 한다. */
+	@PostMapping("/v1/demo/gateway/lose-next-refund-response")
+	public Map<String, Object> loseNextRefundResponse() {
+		FakePaymentGateway gateway = fakeGateway.getIfAvailable();
+		if (gateway == null) {
+			return Map.of("error", "가짜 결제 회사를 쓰고 있지 않습니다");
+		}
+		gateway.loseNextRefundResponse();
+		return Map.of("armed", true);
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<FakePaymentGateway> fakeGateway;
 
 	public record BulkRequest(int count) {
 	}

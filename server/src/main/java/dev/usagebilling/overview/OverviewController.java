@@ -52,7 +52,33 @@ public class OverviewController {
 
 	public record Overview(boolean demoEnabled, QueueStats.Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
 			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations,
-			List<dev.usagebilling.billing.PeriodService.Period> periods, long invoiceCount) {
+			List<dev.usagebilling.billing.PeriodService.Period> periods, long invoiceCount,
+			List<dev.usagebilling.payment.SettlementService.Settlement> settlements, Gateway gateway) {
+	}
+
+	/** 결제 회사. charged와 refunded는 가짜 결제 회사 쪽 장부의 합계이고, 가짜가 아니면 비어 있다. */
+	public record Gateway(String name, boolean failingRefunds, java.math.BigDecimal charged,
+			java.math.BigDecimal refunded, long refundsNeedingAttention) {
+	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.payment.SettlementService> settlementService;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.payment.PaymentGateway> paymentGateway;
+
+	private Gateway gateway() {
+		var gateway = paymentGateway.getIfAvailable();
+		var service = settlementService.getIfAvailable();
+		if (gateway == null || service == null) {
+			return null;
+		}
+		long attention = service.needingAttention().size();
+		if (gateway instanceof dev.usagebilling.payment.FakePaymentGateway fake) {
+			return new Gateway(gateway.name(), fake.isFailingRefunds(), fake.totalCharged(), fake.totalRefunded(),
+					attention);
+		}
+		return new Gateway(gateway.name(), false, null, null, attention);
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
@@ -104,14 +130,20 @@ public class OverviewController {
 					.stream()
 					.map(w -> new WorkerInfo(w.name(), w.isRunning(), w.isKilled(), w.assignedPartitions()))
 					.toList();
+		List<Invoice> shown = invoices();
 		return new Overview(demoEnabled, queue,
 				new Worker(group != null, group != null && group.isRunning(), infos, queue.applied(),
 						queue.duplicates()),
 				usage(),
-				invoices(), bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null), archive(queue),
+				shown, bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null), archive(queue),
 				reconciliation.latest(5),
 				periodService.stream().findFirst().map(dev.usagebilling.billing.PeriodService::list).orElse(List.of()),
-				jdbc.sql("SELECT count(*) FROM invoices").query(Long.class).single());
+				jdbc.sql("SELECT count(*) FROM invoices").query(Long.class).single(),
+				settlementService.stream()
+					.findFirst()
+					.map(s -> shown.stream().map(inv -> s.settlement(inv.invoiceId())).toList())
+					.orElse(List.of()),
+				gateway());
 	}
 
 	private Usage usage() {

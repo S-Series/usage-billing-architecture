@@ -89,8 +89,15 @@ public class BatchWriter {
 				status.setRollbackOnly();
 				return false;
 			}
-			// 2. event_id를 기록한다. 이미 있던 것은 돌려받지 못하므로 새 이벤트만 가려진다.
-			Set<String> fresh = events.isEmpty() ? Set.of() : insertProcessedEvents(events);
+			// 2. 사용한 달이 이미 마감됐으면 그 달의 숫자는 건드리지 않고 다음 열린 달의 청구로 이월한다.
+			Map<String, String> billingPeriods = new HashMap<>();
+			Set<String> periods = new TreeSet<>();
+			events.forEach(e -> periods.add(periodOf(e)));
+			for (String periodId : periods) {
+				billingPeriods.put(periodId, billingPeriodFor(periodId));
+			}
+			// 3. event_id를 기록한다. 이미 있던 것은 돌려받지 못하므로 새 이벤트만 가려진다.
+			Set<String> fresh = events.isEmpty() ? Set.of() : insertProcessedEvents(events, billingPeriods);
 			jdbc.sql("""
 					UPDATE queue_offsets
 					   SET applied_count = applied_count + :applied, duplicate_count = duplicate_count + :duplicates
@@ -105,18 +112,7 @@ public class BatchWriter {
 				return true;
 			}
 
-			// 3. 새 이벤트만 메모리에서 합친 뒤 더한다.
-			Set<String> periods = new TreeSet<>();
-			for (UsageEvent e : events) {
-				if (fresh.contains(e.eventId())) {
-					periods.add(periodOf(e));
-				}
-			}
-			// 사용한 달이 이미 마감됐으면 그 달의 숫자는 건드리지 않고 다음 열린 달의 청구로 이월한다.
-			Map<String, String> billingPeriods = new HashMap<>();
-			for (String periodId : periods) {
-				billingPeriods.put(periodId, billingPeriodFor(periodId));
-			}
+			// 4. 새 이벤트만 메모리에서 합친 뒤 더한다.
 			Map<UsageKey, long[]> sums = new HashMap<>();
 			for (UsageEvent e : events) {
 				if (!fresh.contains(e.eventId())) {
@@ -132,7 +128,8 @@ public class BatchWriter {
 		}));
 	}
 
-	private Set<String> insertProcessedEvents(List<UsageEvent> events) {
+	private Set<String> insertProcessedEvents(List<UsageEvent> events, Map<String, String> billingPeriods) {
+		String[] billing = new String[events.size()];
 		String[] ids = new String[events.size()];
 		String[] tenants = new String[events.size()];
 		String[] ingested = new String[events.size()];
@@ -141,15 +138,23 @@ public class BatchWriter {
 			ids[i] = e.eventId();
 			tenants[i] = e.tenantId();
 			ingested[i] = e.ingestedAt().toString();
+			billing[i] = billingPeriods.get(periodOf(e));
 		}
 		List<String> inserted = jdbc.sql("""
-				INSERT INTO processed_events (event_id, tenant_id, ingested_at)
-				SELECT t.event_id, t.tenant_id, t.ingested_at::timestamptz
-				  FROM unnest(CAST(:ids AS text[]), CAST(:tenants AS text[]), CAST(:ingested AS text[]))
-				       AS t (event_id, tenant_id, ingested_at)
+				INSERT INTO processed_events (event_id, tenant_id, ingested_at, billing_period_id)
+				SELECT t.event_id, t.tenant_id, t.ingested_at::timestamptz, t.billing_period_id
+				  FROM unnest(CAST(:ids AS text[]), CAST(:tenants AS text[]), CAST(:ingested AS text[]),
+				              CAST(:billing AS text[]))
+				       AS t (event_id, tenant_id, ingested_at, billing_period_id)
 				ON CONFLICT (event_id) DO NOTHING
 				RETURNING event_id
-				""").param("ids", ids).param("tenants", tenants).param("ingested", ingested).query(String.class).list();
+				""")
+			.param("ids", ids)
+			.param("tenants", tenants)
+			.param("ingested", ingested)
+			.param("billing", billing)
+			.query(String.class)
+			.list();
 		return new HashSet<>(inserted);
 	}
 
