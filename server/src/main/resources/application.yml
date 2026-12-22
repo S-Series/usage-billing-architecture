@@ -1,0 +1,38 @@
+# 접속 정보와 환경별 값은 환경 변수로 받는다. 기본값은 로컬 실행용이다.
+spring:
+  application:
+    name: usage-billing
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/billing}
+    username: ${DB_USER:billing}
+    password: ${DB_PASSWORD:billing}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      enable-auto-commit: false
+      properties:
+        # 책갈피는 DB에 둔다. 읽을 위치는 워커가 DB에서 가져와 직접 지정한다.
+        auto.offset.reset: none
+
+server:
+  port: ${PORT:8080}
+
+app:
+  topic: ${APP_TOPIC:usage-events}
+  topic-partitions: ${APP_TOPIC_PARTITIONS:3}
+  # 같은 프로그램을 역할별로 따로 띄울 수 있다.
+  role:
+    ingest: ${APP_ROLE_INGEST:true}
+    worker: ${APP_ROLE_WORKER:true}
+    billing: ${APP_ROLE_BILLING:true}
+  worker:
+    group-id: ${APP_WORKER_GROUP:usage-workers}
+    max-batch-size: ${APP_WORKER_MAX_BATCH:500}
+    linger-ms: ${APP_WORKER_LINGER_MS:200}
+    dedupe-memory-seconds: 60
+  ingest:
+    ack-timeout-ms: ${APP_INGEST_ACK_TIMEOUT_MS:1000}
