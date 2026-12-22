@@ -143,9 +143,15 @@ public class LocalFolderArchive implements RawArchive {
 							kept.add(l);
 						}
 					}
-					if (removed == before) {
-						continue;
-					}
+				}
+				catch (IOException e) {
+					throw new UncheckedIOException(e);
+				}
+				if (removed == before) {
+					continue;
+				}
+				// 읽던 파일을 닫은 뒤에 바꿔 놓는다. 열려 있는 파일은 Windows에서 덮어쓸 수 없다.
+				try {
 					Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 					write(temp, kept);
 					Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
