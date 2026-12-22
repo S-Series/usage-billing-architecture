@@ -33,9 +33,16 @@ public interface PaymentGateway {
 
 	/**
 	 * 받은 돈의 일부를 돌려준다. 같은 멱등키로 다시 불러도 한 번만 환불한다.
+	 * @param reference 이 환불의 바뀌지 않는 참조 번호. 결제 회사 쪽 기록에 함께 남겨, 나중에 그 기록에서 찾을 수 있게 한다
 	 * @return 결제 회사가 붙인 환불 번호
 	 */
-	String refund(String idempotencyKey, String paymentKey, BigDecimal amount, String reason);
+	String refund(String idempotencyKey, String paymentKey, BigDecimal amount, String reference, String reason);
+
+	/**
+	 * 이 참조 번호의 환불이 결제 회사 쪽에 처리돼 있으면 그 환불 번호를 돌려준다.
+	 * 응답을 받지 못한 환불을 새 멱등키로 다시 보내기 전에, 이미 처리된 것이 아닌지 확인하는 데 쓴다.
+	 */
+	java.util.Optional<String> findRefund(String paymentKey, String reference);
 
 	/**
 	 * 결제 회사가 처리하지 못했다.

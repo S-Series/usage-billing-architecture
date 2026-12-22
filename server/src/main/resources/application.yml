@@ -53,11 +53,14 @@ app:
     client-key: ${TOSS_CLIENT_KEY:}
     secret-key: ${TOSS_SECRET_KEY:}
     base-url: ${TOSS_API_BASE_URL:https://api.tosspayments.com}
-    timeout-ms: ${TOSS_TIMEOUT_MS:30000}
+    # 토스가 결제를 처리하는 API의 응답 대기 시간으로 권하는 값이 60초다.
+    timeout-ms: ${TOSS_TIMEOUT_MS:60000}
   refund:
     # 결제 확정이나 환불의 결과를 알 수 없으면 이 간격으로 다시 묻고, 이 횟수를 넘으면 사람이 보도록 남긴다.
     retry-ms: ${APP_REFUND_RETRY_MS:5000}
     max-attempts: ${APP_REFUND_MAX_ATTEMPTS:5}
+    # 사람이 환불을 다시 시도시킬 때, 마지막 시도에서 이만큼 지났으면 새 멱등키로 보낸다.
+    new-key-after-ms: ${APP_REFUND_NEW_KEY_AFTER_MS:120000}
   archive:
     # 원본 보관소. 로컬에서는 폴더, 배포에서는 Object Storage로 바꿔 끼운다.
     dir: ${APP_ARCHIVE_DIR:../data/archive}

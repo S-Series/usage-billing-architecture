@@ -61,7 +61,8 @@ public class FakePaymentGateway implements PaymentGateway {
 	}
 
 	@Override
-	public synchronized String refund(String idempotencyKey, String paymentKey, BigDecimal amount, String reason) {
+	public synchronized String refund(String idempotencyKey, String paymentKey, BigDecimal amount, String reference,
+			String reason) {
 		Optional<String> done = resultOf(idempotencyKey);
 		if (done.isPresent()) {
 			// 이미 처리한 요청이다. 다시 환불하지 않고 처음의 결과를 돌려준다.
@@ -75,13 +76,22 @@ public class FakePaymentGateway implements PaymentGateway {
 		if (refunded.add(amount).compareTo(charged) > 0) {
 			throw new GatewayException("받은 금액보다 많이 환불할 수 없습니다", false);
 		}
-		String refundKey = "fakerefund_" + idempotencyKey;
+		String refundKey = "fakerefund_" + reference;
 		record(idempotencyKey, "REFUND", paymentKey, refundKey, amount);
 		if (loseNextRefundResponse) {
 			loseNextRefundResponse = false;
 			throw new GatewayException("환불은 처리됐지만 응답이 돌아오지 않았습니다 (시연용 장애)", true);
 		}
 		return refundKey;
+	}
+
+	@Override
+	public Optional<String> findRefund(String paymentKey, String reference) {
+		return jdbc.sql("""
+				SELECT result_key FROM fake_gateway_ledger
+				 WHERE kind = 'REFUND' AND payment_key = :payment AND result_key = :result
+				 LIMIT 1
+				""").param("payment", paymentKey).param("result", "fakerefund_" + reference).query(String.class).optional();
 	}
 
 	public void setFailRefunds(boolean on) {

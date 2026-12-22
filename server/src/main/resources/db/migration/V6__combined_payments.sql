@@ -49,3 +49,11 @@ UPDATE payments SET status = 'SUPERSEDED' WHERE status = 'REQUESTED';
 CREATE UNIQUE INDEX payments_one_open_per_tenant
     ON payments (tenant_id)
     WHERE status IN ('REQUESTED', 'CONFIRMING', 'NEEDS_ATTENTION');
+
+-- 환불마다 바뀌지 않는 참조 번호를 둔다. 결제 회사에 취소 사유와 함께 보내 두고,
+-- 응답을 받지 못했을 때 결제 회사 쪽 기록에서 이 번호로 그 환불이 처리됐는지 찾는다.
+-- 멱등키는 사람이 확인한 뒤 다시 시도시킬 때 새로 바뀔 수 있지만 참조 번호는 그대로다.
+ALTER TABLE refunds ADD COLUMN reference text;
+UPDATE refunds SET reference = idempotency_key;
+ALTER TABLE refunds ALTER COLUMN reference SET NOT NULL;
+ALTER TABLE refunds ADD CONSTRAINT refunds_reference_key UNIQUE (reference);

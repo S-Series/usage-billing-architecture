@@ -110,6 +110,8 @@ public class SettlementService implements DisposableBean {
 
 	private final long retryMs;
 
+	private final long newKeyAfterMs;
+
 	private final ScheduledExecutorService retrier = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "settlement-retrier");
 		t.setDaemon(true);
@@ -118,7 +120,9 @@ public class SettlementService implements DisposableBean {
 
 	public SettlementService(JdbcClient jdbc, TransactionTemplate tx, PaymentGateways gateways, RawArchive archive,
 			ObjectMapper json, @Value("${app.payment.minimum-amount}") BigDecimal minimumAmount,
-			@Value("${app.refund.max-attempts}") int maxAttempts, @Value("${app.refund.retry-ms}") long retryMs) {
+			@Value("${app.refund.max-attempts}") int maxAttempts, @Value("${app.refund.retry-ms}") long retryMs,
+			@Value("${app.refund.new-key-after-ms}") long newKeyAfterMs) {
+		this.newKeyAfterMs = newKeyAfterMs;
 		this.jdbc = jdbc;
 		this.tx = tx;
 		this.gateways = gateways;
@@ -444,10 +448,10 @@ public class SettlementService implements DisposableBean {
 		if (due.signum() <= 0) {
 			return null;
 		}
-		// 멱등키는 환불을 적을 때 한 번 정하고 바꾸지 않는다. 몇 번을 다시 불러도 같은 키가 나간다.
+		// 멱등키는 환불을 적을 때 정한다. 자동으로 몇 번을 다시 불러도 같은 키가 나간다.
 		return jdbc.sql("""
-				INSERT INTO refunds (invoice_id, payment_id, amount, status, idempotency_key)
-				VALUES (:invoice, :payment, :amount, 'REQUESTED', :key)
+				INSERT INTO refunds (invoice_id, payment_id, amount, status, idempotency_key, reference)
+				VALUES (:invoice, :payment, :amount, 'REQUESTED', :key, :key)
 				RETURNING refund_id
 				""")
 			.param("invoice", invoiceId)
@@ -463,12 +467,13 @@ public class SettlementService implements DisposableBean {
 	/** 환불 한 건을 결제 회사에 요청하고 결과를 적는다. 여러 번 불러도 결제 회사는 한 번만 환불한다. */
 	public void attempt(long refundId) {
 		Object[] row = jdbc.sql("""
-				SELECT r.idempotency_key, r.amount, r.status, p.provider_payment_key
+				SELECT r.idempotency_key, r.amount, r.status, p.provider_payment_key, r.reference
 				  FROM refunds r JOIN payments p USING (payment_id)
 				 WHERE r.refund_id = :id
 				""")
 			.param("id", refundId)
-			.query((rs, n) -> new Object[] { rs.getString(1), rs.getBigDecimal(2), rs.getString(3), rs.getString(4) })
+			.query((rs, n) -> new Object[] { rs.getString(1), rs.getBigDecimal(2), rs.getString(3), rs.getString(4),
+					rs.getString(5) })
 			.optional()
 			.orElseThrow(() -> new Rejected("그런 환불이 없습니다"));
 		if (row[2].equals("SUCCEEDED")) {
@@ -476,7 +481,7 @@ public class SettlementService implements DisposableBean {
 		}
 		try {
 			String refundKey = gateways.active()
-				.refund((String) row[0], (String) row[3], (BigDecimal) row[1], "초과 청구 번복");
+				.refund((String) row[0], (String) row[3], (BigDecimal) row[1], (String) row[4], "초과 청구 번복");
 			jdbc.sql("""
 					UPDATE refunds
 					   SET status = 'SUCCEEDED', provider_refund_key = :key, attempts = attempts + 1,
@@ -502,9 +507,52 @@ public class SettlementService implements DisposableBean {
 		}
 	}
 
-	/** 사람이 확인한 뒤 다시 시도시킨다. 횟수를 처음부터 다시 센다. */
+	/**
+	 * 사람이 확인한 뒤 다시 시도시킨다. 횟수를 처음부터 다시 센다.
+	 *
+	 * 먼저 결제 회사 쪽 기록에서 이 환불이 이미 처리됐는지 찾는다. 처리돼 있으면 다시 보내지 않고 끝난 것으로 적는다.
+	 * 처리되지 않았고 마지막 시도에서 충분히 시간이 지났으면 새 멱등키로 보낸다. 결제 회사가 같은 멱등키에는
+	 * 처음의 실패 응답을 되풀이해 돌려줄 수 있어서, 같은 키로는 영영 끝나지 않을 수 있기 때문이다.
+	 * 마지막 시도가 방금이었다면 그 요청이 아직 처리 중일 수 있으므로 키를 바꾸지 않는다.
+	 */
 	public void retryByOperator(long refundId) {
-		jdbc.sql("UPDATE refunds SET status = 'FAILED', attempts = 0 WHERE refund_id = :id AND status = 'NEEDS_ATTENTION'")
+		Object[] row = jdbc.sql("""
+				SELECT r.status, p.provider_payment_key, r.reference
+				  FROM refunds r JOIN payments p USING (payment_id)
+				 WHERE r.refund_id = :id
+				""")
+			.param("id", refundId)
+			.query((rs, n) -> new Object[] { rs.getString(1), rs.getString(2), rs.getString(3) })
+			.optional()
+			.orElseThrow(() -> new Rejected("그런 환불이 없습니다"));
+		if (!row[0].equals("NEEDS_ATTENTION")) {
+			return;
+		}
+		Optional<String> already;
+		try {
+			already = gateways.active().findRefund((String) row[1], (String) row[2]);
+		}
+		catch (PaymentGateway.GatewayException e) {
+			throw new Rejected("결제 회사 쪽 기록을 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요 (" + e.getMessage() + ")");
+		}
+		if (already.isPresent()) {
+			jdbc.sql("""
+					UPDATE refunds
+					   SET status = 'SUCCEEDED', provider_refund_key = :key, completed_at = now(), last_error = NULL
+					 WHERE refund_id = :id AND status = 'NEEDS_ATTENTION'
+					""").param("key", already.get()).param("id", refundId).update();
+			return;
+		}
+		jdbc.sql("""
+				UPDATE refunds
+				   SET status = 'FAILED', attempts = 0,
+				       idempotency_key = CASE WHEN last_attempt_at IS NULL
+				                                OR last_attempt_at < now() - make_interval(secs => :quiet)
+				                              THEN :newKey ELSE idempotency_key END
+				 WHERE refund_id = :id AND status = 'NEEDS_ATTENTION'
+				""")
+			.param("quiet", newKeyAfterMs / 1000.0)
+			.param("newKey", UUID.randomUUID().toString())
 			.param("id", refundId)
 			.update();
 		attempt(refundId);
