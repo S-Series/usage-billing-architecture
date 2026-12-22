@@ -1,7 +1,7 @@
 # 06. 테이블 구조 (DDL) — 첫 구현 목표용
 
 - **작성일**: 2026-12-22
-- **문서 상태**: Draft v0.3 (첫 구현 목표와 그 뒤에 더한 테이블). 실제 적용 파일은 `server/src/main/resources/db/migration/`
+- **문서 상태**: Draft v0.4 (첫 구현 목표와 그 뒤에 더한 테이블). 실제 적용 파일은 `server/src/main/resources/db/migration/`
 - **선행 문서**: `03-data-model.md` (논리 스키마), `04-decisions.md` (C-23 첫 구현 목표, C-26 ~ C-28), `05-scenario-data.md` 7장 (정답표)
 - **범위**: "정답표 일곱 줄을 넣으면 1월 청구서가 22원으로 나온다"에 필요한 테이블만 다룹니다. 대상 DB는 PostgreSQL입니다.
 
@@ -176,6 +176,7 @@ SELECT sum(u.amount * p.unit_price) AS exact_amount            -- 22.087
 | `V4` | `usage_sharded.billing_period_id`: 청구에 실리는 달. 사용한 달(`period_id`)이 이미 마감됐으면 다음 열린 달이 들어간다. `invoice_lines.usage_period_id`: 이월된 줄을 구분 |
 | `V5` | `payments`(청구서 한 장에 한 건), `billing_adjustments`(번복. `event_id`에 UNIQUE), `refunds`(멱등키에 UNIQUE, 상태 `REQUESTED` `SUCCEEDED` `FAILED` `NEEDS_ATTENTION`), `processed_events.billing_period_id` |
 | `V6` | `payment_invoices`(결제 한 건이 받은 청구서와 그 금액). `payments`는 청구서가 아니라 고객에 묶이고 주문 번호(`order_id`, UNIQUE)를 갖는다. 상태는 `REQUESTED` `CONFIRMING` `PAID` `FAILED` `SUPERSEDED` `NEEDS_ATTENTION`. 끝나지 않은 결제는 고객마다 하나만 있도록 부분 UNIQUE 인덱스를 둔다. `refunds.reference`: 환불마다 바뀌지 않는 참조 번호 |
+| `V7` | `queue_offsets.baseline_offset`: 시연용 완전 초기화가 적어 두는 기준점. 화면의 접수 건수와 보관 건수는 이 위치 뒤의 것만 센다. 평소에는 0 |
 
 번복과 환불 뒤에도 `usage_sharded`, `invoices`, `invoice_lines`의 행은 바뀌지 않습니다. 고객이 최종으로 내야 맞는 금액은 아래처럼 구합니다.
 
