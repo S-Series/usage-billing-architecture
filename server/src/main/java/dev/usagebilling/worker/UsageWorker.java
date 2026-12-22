@@ -82,14 +82,19 @@ public class UsageWorker implements SmartLifecycle {
 	}
 
 	@Override
-	public void start() {
+	public synchronized void start() {
+		if (running) {
+			return;
+		}
+		pending.clear();
+		recent.clear();
 		running = true;
 		thread = new Thread(this::run, "usage-worker");
 		thread.start();
 	}
 
 	@Override
-	public void stop() {
+	public synchronized void stop() {
 		running = false;
 		Consumer<String, String> c = consumer;
 		if (c != null) {

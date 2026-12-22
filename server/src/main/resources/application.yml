@@ -36,3 +36,6 @@ app:
     dedupe-memory-seconds: 60
   ingest:
     ack-timeout-ms: ${APP_INGEST_ACK_TIMEOUT_MS:1000}
+  # 시연용 기능(정답표 넣기, 워커 멈춤과 재개). 시연 환경에서만 켠다.
+  demo:
+    enabled: ${APP_DEMO_ENABLED:false}

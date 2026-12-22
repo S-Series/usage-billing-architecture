@@ -46,9 +46,9 @@ class AnswerTableTest {
 
 	@Test
 	void sevenEventsProduceTheHandCalculatedInvoice() throws Exception {
-		new ResourceDatabasePopulator(new ClassPathResource("answer-table/seed.sql")).execute(dataSource);
+		new ResourceDatabasePopulator(new ClassPathResource("demo/answer-table/seed.sql")).execute(dataSource);
 
-		List<String> events = new ClassPathResource("answer-table/events.jsonl")
+		List<String> events = new ClassPathResource("demo/answer-table/events.jsonl")
 			.getContentAsString(StandardCharsets.UTF_8)
 			.lines()
 			.filter(l -> !l.isBlank())
