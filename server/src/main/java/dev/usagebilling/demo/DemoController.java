@@ -73,6 +73,19 @@ public class DemoController {
 		return Map.of("sent", lines.size(), "accepted", accepted);
 	}
 
+	/**
+	 * 1월에 끝난 호출 한 건을 지금 보낸다. 1월이 이미 마감됐다면 늦게 도착한 사용량이 된다.
+	 * 누를 때마다 event_id가 새것이라 중복으로 걸러지지 않는다.
+	 */
+	@PostMapping("/v1/demo/late-event")
+	public Map<String, Object> sendLateEvent() {
+		String eventId = "late-" + System.currentTimeMillis();
+		UsageEvent event = new UsageEvent("v1", eventId, "tenant_A", "neon", new UsageEvent.Usage(1000, 500),
+				java.time.Instant.parse("2026-01-20T10:00:00Z"), java.time.Instant.parse("2026-01-20T10:00:05Z"),
+				UsageEvent.Status.SUCCEEDED, null, null);
+		return Map.of("eventId", eventId, "accepted", ingest.accept(event));
+	}
+
 	public record BulkRequest(int count) {
 	}
 

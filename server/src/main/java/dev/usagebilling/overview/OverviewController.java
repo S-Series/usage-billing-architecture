@@ -38,8 +38,8 @@ public class OverviewController {
 			long tenantCount, long rowCount, List<TenantShare> topTenants, List<UsageRow> rows) {
 	}
 
-	public record InvoiceLine(String model, String metricType, long quantity, BigDecimal unitPrice,
-			BigDecimal amount, String priceFrom) {
+	public record InvoiceLine(String usagePeriodId, String model, String metricType, long quantity,
+			BigDecimal unitPrice, BigDecimal amount, String priceFrom) {
 	}
 
 	public record Invoice(long invoiceId, String tenantId, String periodId, BigDecimal exactAmount,
@@ -51,8 +51,12 @@ public class OverviewController {
 	}
 
 	public record Overview(boolean demoEnabled, QueueStats.Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
-			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations) {
+			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations,
+			List<dev.usagebilling.billing.PeriodService.Period> periods, long invoiceCount) {
 	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.billing.PeriodService> periodService;
 
 	@org.springframework.beans.factory.annotation.Autowired
 	private dev.usagebilling.archive.RawArchive rawArchive;
@@ -105,7 +109,9 @@ public class OverviewController {
 						queue.duplicates()),
 				usage(),
 				invoices(), bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null), archive(queue),
-				reconciliation.latest(5));
+				reconciliation.latest(5),
+				periodService.stream().findFirst().map(dev.usagebilling.billing.PeriodService::list).orElse(List.of()),
+				jdbc.sql("SELECT count(*) FROM invoices").query(Long.class).single());
 	}
 
 	private Usage usage() {
@@ -140,20 +146,21 @@ public class OverviewController {
 	private List<Invoice> invoices() {
 		return jdbc.sql("""
 				SELECT invoice_id, tenant_id, period_id, exact_amount, total_amount, reconciliation_status
-				  FROM invoices ORDER BY tenant_id, period_id LIMIT 20
+				  FROM invoices
+				 ORDER BY (tenant_id LIKE 'vt\\_%'), period_id, total_amount DESC, tenant_id LIMIT 8
 				""").query((rs, n) -> {
 			long id = rs.getLong(1);
 			List<InvoiceLine> lines = jdbc.sql("""
-					SELECT l.model, l.metric_type, l.quantity, l.unit_price, l.amount,
+					SELECT l.usage_period_id, l.model, l.metric_type, l.quantity, l.unit_price, l.amount,
 					       to_char(p.effective_from AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI')
 					  FROM invoice_lines l JOIN price_versions p USING (price_version_id)
 					 WHERE l.invoice_id = :id
-					 ORDER BY l.model, l.metric_type, p.effective_from
+					 ORDER BY l.usage_period_id DESC, l.model, l.metric_type, p.effective_from
 					""")
 				.param("id", id)
-				.query((r, i) -> new InvoiceLine(r.getString(1), r.getString(2), r.getLong(3),
-						r.getBigDecimal(4).stripTrailingZeros(), r.getBigDecimal(5).stripTrailingZeros(),
-						r.getString(6)))
+				.query((r, i) -> new InvoiceLine(r.getString(1), r.getString(2), r.getString(3), r.getLong(4),
+						r.getBigDecimal(5).stripTrailingZeros(), r.getBigDecimal(6).stripTrailingZeros(),
+						r.getString(7)))
 				.list();
 			return new Invoice(id, rs.getString(2), rs.getString(3), rs.getBigDecimal(4).stripTrailingZeros(),
 					rs.getBigDecimal(5), rs.getString(6), lines);

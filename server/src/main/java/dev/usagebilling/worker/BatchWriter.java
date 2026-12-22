@@ -1,6 +1,7 @@
 package dev.usagebilling.worker;
 
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
@@ -9,6 +10,8 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.TreeSet;
 import java.util.Set;
 
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -32,7 +35,10 @@ public class BatchWriter {
 	private final NamedParameterJdbcTemplate batchJdbc;
 	private final TransactionTemplate tx;
 
-	public BatchWriter(JdbcClient jdbc, NamedParameterJdbcTemplate batchJdbc, TransactionTemplate tx) {
+	private final Clock clock;
+
+	public BatchWriter(JdbcClient jdbc, NamedParameterJdbcTemplate batchJdbc, TransactionTemplate tx, Clock clock) {
+		this.clock = clock;
 		this.jdbc = jdbc;
 		this.batchJdbc = batchJdbc;
 		this.tx = tx;
@@ -100,18 +106,27 @@ public class BatchWriter {
 			}
 
 			// 3. 새 이벤트만 메모리에서 합친 뒤 더한다.
+			Set<String> periods = new TreeSet<>();
+			for (UsageEvent e : events) {
+				if (fresh.contains(e.eventId())) {
+					periods.add(periodOf(e));
+				}
+			}
+			// 사용한 달이 이미 마감됐으면 그 달의 숫자는 건드리지 않고 다음 열린 달의 청구로 이월한다.
+			Map<String, String> billingPeriods = new HashMap<>();
+			for (String periodId : periods) {
+				billingPeriods.put(periodId, billingPeriodFor(periodId));
+			}
 			Map<UsageKey, long[]> sums = new HashMap<>();
-			Set<String> periods = new HashSet<>();
 			for (UsageEvent e : events) {
 				if (!fresh.contains(e.eventId())) {
 					continue;
 				}
-				String periodId = YearMonth.from(e.completedAt().atOffset(ZoneOffset.UTC)).toString();
-				periods.add(periodId);
-				add(sums, e, "input_tokens", e.usage().inputTokens(), periodId);
-				add(sums, e, "output_tokens", e.usage().outputTokens(), periodId);
+				String periodId = periodOf(e);
+				String billingPeriodId = billingPeriods.get(periodId);
+				add(sums, e, "input_tokens", e.usage().inputTokens(), periodId, billingPeriodId);
+				add(sums, e, "output_tokens", e.usage().outputTokens(), periodId, billingPeriodId);
 			}
-			periods.forEach(this::ensurePeriod);
 			upsertUsage(sums, partition);
 			return true;
 		}));
@@ -138,10 +153,53 @@ public class BatchWriter {
 		return new HashSet<>(inserted);
 	}
 
+	private static String periodOf(UsageEvent e) {
+		return YearMonth.from(e.completedAt().atOffset(ZoneOffset.UTC)).toString();
+	}
+
+	/**
+	 * 이 달에 쓴 사용량을 어느 달의 청구에 실을지 정한다. 읽는 동안 그 달의 행을 공유 잠금으로 잡아,
+	 * 마감이 이 트랜잭션과 엇갈려 끼어들지 못하게 한다. 마감은 이 트랜잭션이 끝난 뒤에 진행되거나,
+	 * 먼저 끝났다면 여기서 마감된 것으로 보인다.
+	 */
+	private String billingPeriodFor(String periodId) {
+		ensurePeriod(periodId);
+		if (statusForShare(periodId).equals("OPEN")) {
+			return periodId;
+		}
+		Optional<String> nextOpen = jdbc.sql("""
+				SELECT period_id FROM billing_periods
+				 WHERE status = 'OPEN' AND period_id > :id
+				 ORDER BY period_id LIMIT 1
+				   FOR SHARE
+				""").param("id", periodId).query(String.class).optional();
+		if (nextOpen.isPresent()) {
+			return nextOpen.get();
+		}
+		// 뒤의 달이 모두 마감됐거나 아직 없으면 지금 달에 싣는다.
+		YearMonth now = YearMonth.from(clock.instant().atOffset(ZoneOffset.UTC));
+		YearMonth after = YearMonth.parse(periodId).plusMonths(1);
+		YearMonth target = now.isAfter(after) ? now : after;
+		while (true) {
+			ensurePeriod(target.toString());
+			if (statusForShare(target.toString()).equals("OPEN")) {
+				return target.toString();
+			}
+			target = target.plusMonths(1);
+		}
+	}
+
+	private String statusForShare(String periodId) {
+		return jdbc.sql("SELECT status FROM billing_periods WHERE period_id = :id FOR SHARE")
+			.param("id", periodId)
+			.query(String.class)
+			.single();
+	}
+
 	private static void add(Map<UsageKey, long[]> sums, UsageEvent e, String metricType, long amount,
-			String periodId) {
+			String periodId, String billingPeriodId) {
 		UsageKey key = new UsageKey(e.tenantId(), e.model(), metricType, e.status().dbValue(),
-				e.startedAt().truncatedTo(ChronoUnit.HOURS), periodId,
+				e.startedAt().truncatedTo(ChronoUnit.HOURS), periodId, billingPeriodId,
 				e.ingestedAt().atOffset(ZoneOffset.UTC).toLocalDate());
 		long[] sum = sums.computeIfAbsent(key, k -> new long[2]);
 		sum[0] = Math.addExact(sum[0], amount);
@@ -176,6 +234,7 @@ public class BatchWriter {
 				.addValue("status", k.status())
 				.addValue("startedHour", Timestamp.from(k.startedHour()))
 				.addValue("period", k.periodId())
+				.addValue("billingPeriod", k.billingPeriodId())
 				.addValue("ingestedDate", java.sql.Date.valueOf(k.ingestedDate()))
 				.addValue("shard", shardId)
 				.addValue("amount", en.getValue()[0])
@@ -183,9 +242,11 @@ public class BatchWriter {
 		}).toArray(MapSqlParameterSource[]::new);
 		batchJdbc.batchUpdate("""
 				INSERT INTO usage_sharded (tenant_id, model, metric_type, status, started_hour, period_id,
-				                           ingested_date, shard_id, amount, event_count)
-				VALUES (:tenant, :model, :metric, :status, :startedHour, :period, :ingestedDate, :shard, :amount, :count)
-				ON CONFLICT (tenant_id, model, metric_type, status, started_hour, period_id, ingested_date, shard_id)
+				                           billing_period_id, ingested_date, shard_id, amount, event_count)
+				VALUES (:tenant, :model, :metric, :status, :startedHour, :period, :billingPeriod, :ingestedDate,
+				        :shard, :amount, :count)
+				ON CONFLICT (tenant_id, model, metric_type, status, started_hour, period_id, billing_period_id,
+				             ingested_date, shard_id)
 				DO UPDATE SET amount = usage_sharded.amount + EXCLUDED.amount,
 				              event_count = usage_sharded.event_count + EXCLUDED.event_count
 				""", rows);

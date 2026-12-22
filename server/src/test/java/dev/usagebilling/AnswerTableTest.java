@@ -27,7 +27,9 @@ import dev.usagebilling.billing.InvoiceService;
  * (docs/05-scenario-data.md 7장). 수집 서버, 큐, 워커, DB, 청구를 실제로 한 번 관통한다.
  */
 @Import(TestcontainersConfiguration.class)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		// 다른 시험이 DB에 직접 넣은 사용량이 대사에 섞이지 않도록 따로 띄운다.
+		properties = "spring.application.name=answer-table-test")
 class AnswerTableTest {
 
 	@Value("${local.server.port}")
@@ -72,21 +74,36 @@ class AnswerTableTest {
 				 WHERE status = 'failed' AND metric_type = 'input_tokens'
 				""").query(Long.class).single()).isEqualTo(1360);
 
-		HttpResponse<String> issued = post("/v1/invoices", """
-				{"tenant_id":"tenant_A","period_id":"2026-01"}
-				""");
-		assertThat(issued.statusCode()).as(issued.body()).isEqualTo(200);
+		// 청구서는 월 마감에서 만들어진다. 원본 보관소가 큐를 다 읽은 뒤에야 마감된다.
+		closeWhenReady("2026-01");
 
 		InvoiceService.Invoice january = invoices.find("tenant_A", "2026-01").orElseThrow();
 		assertThat(january.exactAmount()).isEqualByComparingTo(new BigDecimal("22.087"));
 		assertThat(january.totalAmount()).isEqualByComparingTo(new BigDecimal("22"));
 
 		// 7번은 1월 31일에 요청해 2월 1일에 끝났다. 2월 청구서에 1월 단가로 실린다 (0.95가 아니라 0.8).
-		InvoiceService.Invoice february = invoices.issue("tenant_A", "2026-02");
+		closeWhenReady("2026-02");
+		InvoiceService.Invoice february = invoices.find("tenant_A", "2026-02").orElseThrow();
 		assertThat(february.exactAmount()).isEqualByComparingTo(new BigDecimal("0.8"));
+		assertThat(february.reconciliationStatus()).isEqualTo("MATCHED");
 
-		// 청구서를 다시 요청해도 새로 만들거나 고치지 않는다.
-		assertThat(invoices.issue("tenant_A", "2026-01").invoiceId()).isEqualTo(january.invoiceId());
+		// 마감된 달을 다시 마감하려 하면 거절되고, 청구서는 새로 만들어지거나 고쳐지지 않는다.
+		assertThat(post("/v1/periods/2026-01/close", "").statusCode()).isEqualTo(409);
+		assertThat(invoices.find("tenant_A", "2026-01").orElseThrow().invoiceId()).isEqualTo(january.invoiceId());
+	}
+
+	private void closeWhenReady(String periodId) throws Exception {
+		long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+		while (true) {
+			HttpResponse<String> closed = post("/v1/periods/" + periodId + "/close", "");
+			if (closed.statusCode() == 200) {
+				return;
+			}
+			if (System.nanoTime() > deadline) {
+				throw new AssertionError("not closed: " + closed.body());
+			}
+			Thread.sleep(300);
+		}
 	}
 
 	private HttpResponse<String> post(String path, String body) throws Exception {

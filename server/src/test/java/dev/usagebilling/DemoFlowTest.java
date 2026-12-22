@@ -57,8 +57,10 @@ class DemoFlowTest {
 		assertThat(again.path("worker").path("distinctEvents").asLong()).isEqualTo(6);
 		assertThat(again.path("worker").path("duplicatesDropped").asLong()).isEqualTo(8);
 
-		JsonNode invoice = post("/v1/invoices", "{\"tenant_id\":\"tenant_A\",\"period_id\":\"2026-01\"}");
-		assertThat(invoice.path("totalAmount").asInt()).isEqualTo(22);
+		waitForOverview(o -> o.path("archive").path("behind").asLong() == 0);
+		JsonNode closed = post("/v1/periods/2026-01/close", "");
+		assertThat(closed.path("closed").asBoolean()).as(closed.toString()).isTrue();
+		assertThat(closed.path("invoicedTotal").asInt()).isEqualTo(22);
 		JsonNode withInvoice = get("/v1/overview");
 		assertThat(withInvoice.path("invoices").get(0).path("exactAmount").decimalValue()).isEqualByComparingTo("22.087");
 		assertThat(withInvoice.path("invoices").get(0).path("lines")).hasSize(5);
