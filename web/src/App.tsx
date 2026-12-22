@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getOverview, post, type BulkStatus, type Invoice, type Overview, type Settlement } from "./api";
+import { getOverview, post, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
+import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
 
 const TENANT = "tenant_A";
@@ -43,6 +44,23 @@ export default function App() {
     const timer = setInterval(refresh, 1000);
     return () => clearInterval(timer);
   }, [refresh]);
+
+  // 토스 결제창에서 돌아왔으면 주소에 붙어 온 값으로 서버에 결제 확정을 요청한다.
+  useEffect(() => {
+    const back = takeTossReturn();
+    if (!back) return;
+    if (back.kind === "success") {
+      run("결제 확정", () =>
+        post("/v1/payments/confirm", { orderId: back.orderId, paymentKey: back.paymentKey, amount: back.amount }),
+      );
+    } else {
+      const report = back.orderId
+        ? post("/v1/payments/fail", { orderId: back.orderId, code: back.code, message: back.message })
+        : Promise.resolve();
+      report.finally(() => setNotice(`결제 실패: 결제창에서 승인되지 않았습니다 (${back.code} ${back.message})`));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const run = async (label: string, action: () => Promise<unknown>) => {
     setBusy(true);
@@ -187,11 +205,18 @@ export default function App() {
             )}
           </section>
 
+          <PaymentCard
+            data={data}
+            busy={busy}
+            run={run}
+            notice={notice && /결제|고객 B/.test(notice) ? notice : null}
+          />
+
           <ReversalCard
             data={data}
             busy={busy}
             run={run}
-            notice={notice && /번복|환불|결제|이중|유실/.test(notice) ? notice : null}
+            notice={notice && /번복|환불|이중|유실/.test(notice) ? notice : null}
           />
 
           <section className="pending">
@@ -519,13 +544,7 @@ function SettlementBox(props: {
             {s.refundPending > 0 && <span className="warn-text"> (+ 진행 중 {won(s.refundPending)})</span>}
           </span>
         </div>
-        {!isPaid && s.adjustedTotal > 0 && (
-          <button disabled={busy} onClick={() => run("결제", () => post(`/v1/invoices/${s.tenantId}/${s.periodId}/pay`))}>
-            {won(s.adjustedTotal)} 결제하기 (모의)
-          </button>
-        )}
       </div>
-      {s.payment?.status === "FAILED" && <p className="warn-text">결제 실패: {s.payment.lastError}</p>}
       {s.adjustments.length > 0 && (
         <table>
           <thead>
@@ -582,6 +601,142 @@ function SettlementBox(props: {
   );
 }
 
+function gatewayLabel(g: NonNullable<Overview["gateway"]>) {
+  if (g.name === "toss") return "토스페이먼츠 테스트 모드 (실제 돈은 움직이지 않음)";
+  if (g.name === "fake") {
+    return g.tossKeys === "TEST" ? "가짜 (돈이 움직이지 않음)" : "가짜 (돈이 움직이지 않음, 토스 키가 없거나 더미값)";
+  }
+  return g.name;
+}
+
+const PAYMENT_STATUS: Record<string, string> = {
+  REQUESTED: "결제창 승인을 기다리는 중",
+  CONFIRMING: "결제 회사에 확정을 묻는 중",
+  NEEDS_ATTENTION: "받았는지 알 수 없음, 사람 확인 필요",
+};
+
+/** 고객별로 받을 돈과 결제. 최소 결제 금액에 못 미치면 다음 달 청구서와 합쳐 받는다. */
+function PaymentCard(props: {
+  data: Overview;
+  busy: boolean;
+  run: (label: string, action: () => Promise<unknown>) => void;
+  notice: string | null;
+}) {
+  const { data, busy, run } = props;
+  const g = data.gateway;
+  if (!g) return null;
+  const won = (n: number | undefined) => `${(n ?? 0).toLocaleString("ko-KR")}원`;
+
+  const pay = async (tenantId: string) => {
+    const checkout = (await post(`/v1/tenants/${tenantId}/checkout`)) as Checkout;
+    if (checkout.provider === "toss" && checkout.clientKey) {
+      // 결제창이 열린다. 승인하면 이 페이지로 돌아와 확정을 요청한다.
+      await openTossPaymentWindow({
+        clientKey: checkout.clientKey,
+        orderId: checkout.orderId,
+        orderName: checkout.orderName,
+        amount: checkout.amount,
+      });
+      return;
+    }
+    await post("/v1/payments/confirm", {
+      orderId: checkout.orderId,
+      paymentKey: checkout.autoPaymentKey,
+      amount: checkout.amount,
+    });
+  };
+
+  return (
+    <section className="card">
+      <h2>
+        결제 <span className="badge">결제 회사: {gatewayLabel(g)}</span>
+      </h2>
+      <p className="muted">
+        고객마다 아직 받지 않은 청구서를 모아 한 번에 받습니다. 받을 돈의 합이 최소 결제 금액 {won(g.minimumAmount)}에 못 미치면
+        청구서는 그대로 두고, 다음 달 청구서와 합쳐서 받습니다. 결제는 결제할 것을 먼저 적고, 결제창에서 승인한 뒤, 서버가 금액을
+        대조하고 확정합니다.
+      </p>
+      {data.accounts.length === 0 ? (
+        <p className="muted">아직 청구서가 없습니다.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>고객</th>
+              <th>아직 받지 않은 청구서</th>
+              <th className="r">받을 돈</th>
+              <th>상태</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.accounts.map((a) => (
+              <tr key={a.tenantId}>
+                <td>{a.tenantId}</td>
+                <td>{a.due.length === 0 ? "없음" : a.due.map((d) => `${d.periodId} ${won(d.amount)}`).join(" + ")}</td>
+                <td className="r">{won(a.dueTotal)}</td>
+                <td className={a.payable ? "" : "muted"}>
+                  {a.openPayment && a.openPayment.status !== "REQUESTED" ? (
+                    <span className="warn-text">
+                      {PAYMENT_STATUS[a.openPayment.status]} ({won(a.openPayment.amount)}
+                      {a.openPayment.lastError ? `, ${a.openPayment.lastError}` : ""})
+                    </span>
+                  ) : a.payable ? (
+                    "결제할 수 있음"
+                  ) : (
+                    a.notPayableReason
+                  )}
+                </td>
+                <td className="r">
+                  {a.payable && (
+                    <button disabled={busy} onClick={() => run("결제", () => pay(a.tenantId))}>
+                      {won(a.dueTotal)} 결제하기
+                    </button>
+                  )}
+                  {a.openPayment?.status === "NEEDS_ATTENTION" && (
+                    <button
+                      disabled={busy}
+                      onClick={() => run("결제 다시 확인", () => post(`/v1/payments/${a.openPayment!.orderId}/retry`))}
+                    >
+                      다시 확인
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data.demoEnabled && (
+        <div className="buttons" style={{ marginTop: 8 }}>
+          <button disabled={busy} onClick={() => run("고객 B 이벤트 보내기", () => post("/v1/demo/tenant-b"))}>
+            두 번째 고객(tenant_B) 이벤트 5건 보내기
+          </button>
+          {g.name === "fake" && (
+            <button
+              className="warn"
+              disabled={busy}
+              onClick={() => run("결제 응답 유실 예약", () => post("/v1/demo/gateway/lose-next-confirm-response"))}
+            >
+              다음 결제 확정의 응답을 잃어버리게 하기
+            </button>
+          )}
+        </div>
+      )}
+      {data.demoEnabled && (
+        <p className="muted">
+          tenant_B는 1월 64원, 2월 94원이라 한 달씩은 최소 금액에 못 미치고, 두 달을 마감하면 158원을 한 번에 받습니다. 2월의
+          evt_b_4_again은 같은 호출이 두 번 청구된 것이라, 결제 뒤에 번복하면 8원이 환불됩니다.
+        </p>
+      )}
+      {props.notice && <p className="notice">{props.notice}</p>}
+      {g.paymentsNeedingAttention > 0 && (
+        <p className="warn-text">받았는지 사람이 확인해야 하는 결제가 {g.paymentsNeedingAttention}건 있습니다.</p>
+      )}
+    </section>
+  );
+}
+
 function ReversalCard(props: {
   data: Overview;
   busy: boolean;
@@ -595,7 +750,7 @@ function ReversalCard(props: {
   return (
     <section className="card">
       <h2>
-        번복과 환불 {g && <span className="badge">결제 회사: {g.name === "fake" ? "가짜 (돈이 움직이지 않음)" : g.name}</span>}
+        번복과 환불 {g && <span className="badge">결제 회사: {gatewayLabel(g)}</span>}
       </h2>
       <p className="muted">
         마감한 뒤에 더 청구한 것이 드러나면 청구서와 집계는 그대로 두고 차감 기록을 덧붙입니다. 이미 받은 돈이 다시 계산한 청구액보다

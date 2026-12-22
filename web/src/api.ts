@@ -40,6 +40,36 @@ export type Refund = {
   lastError: string | null;
 };
 
+export type Payment = {
+  paymentId: number;
+  orderId: string;
+  amount: number;
+  status: "REQUESTED" | "CONFIRMING" | "PAID" | "FAILED" | "SUPERSEDED" | "NEEDS_ATTENTION";
+  provider: string;
+  lastError: string | null;
+  attempts: number;
+  invoiceCount: number;
+};
+
+export type Account = {
+  tenantId: string;
+  due: { invoiceId: number; periodId: string; amount: number }[];
+  dueTotal: number;
+  minimumAmount: number;
+  payable: boolean;
+  notPayableReason: string | null;
+  openPayment: Payment | null;
+};
+
+export type Checkout = {
+  orderId: string;
+  amount: number;
+  orderName: string;
+  provider: string;
+  clientKey: string | null;
+  autoPaymentKey: string | null;
+};
+
 export type Settlement = {
   invoiceId: number;
   tenantId: string;
@@ -50,7 +80,7 @@ export type Settlement = {
   paid: number;
   refunded: number;
   refundPending: number;
-  payment: { paymentId: number; amount: number; status: string; provider: string; lastError: string | null } | null;
+  payment: Payment | null;
   adjustments: { adjustmentId: number; eventId: string; exactAmount: number; reason: string }[];
   refunds: Refund[];
 };
@@ -98,8 +128,12 @@ export type Overview = {
   }[];
   invoiceCount: number;
   settlements: Settlement[];
+  accounts: Account[];
   gateway: {
     name: string;
+    tossKeys: "MISSING" | "DUMMY" | "TEST";
+    minimumAmount: number;
+    paymentsNeedingAttention: number;
     failingRefunds: boolean;
     charged: number | null;
     refunded: number | null;
@@ -150,6 +184,7 @@ export async function getOverview(): Promise<Overview> {
     reconciliations: data.reconciliations ?? [],
     periods: data.periods ?? [],
     settlements: data.settlements ?? [],
+    accounts: data.accounts ?? [],
   };
 }
 
