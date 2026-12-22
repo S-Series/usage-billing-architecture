@@ -83,22 +83,40 @@ export default function App() {
                 {data.worker.present &&
                   (data.worker.running ? (
                     <button disabled={busy} className="warn" onClick={() => run("워커 멈춤", () => post("/v1/demo/worker/stop"))}>
-                      워커 멈추기
+                      워커 모두 멈추기
                     </button>
                   ) : (
                     <button disabled={busy} onClick={() => run("워커 재개", () => post("/v1/demo/worker/start"))}>
-                      워커 다시 켜기
+                      워커 모두 다시 켜기
                     </button>
                   ))}
-                {[1000, 10000, 100000].map((count) => (
+                {[1000, 10000, 100000, 1000000].map((count) => (
                   <button
                     key={count}
                     disabled={busy || data.bulk?.state === "SENDING" || data.bulk?.state === "CATCHING_UP"}
                     onClick={() => run(`${count.toLocaleString("ko-KR")}건 보내기 시작`, () => post("/v1/demo/bulk", { count }))}
                   >
-                    {count.toLocaleString("ko-KR")}건 한꺼번에 보내기
+                    {count.toLocaleString("ko-KR")}건 보내기
                   </button>
                 ))}
+                {data.bulk?.state === "SENDING" && (
+                  <button className="warn" disabled={busy} onClick={() => run("대량 전송 멈춤", () => post("/v1/demo/bulk/stop"))}>
+                    보내기 멈추기
+                  </button>
+                )}
+                {data.bulk && (data.bulk.state === "DONE" || data.bulk.state === "TIMED_OUT") && data.queue.waiting === 0 && (
+                  <button
+                    className="warn"
+                    disabled={busy}
+                    onClick={() => {
+                      if (window.confirm("대량 전송으로 생긴 가상 고객의 기록을 지웁니다. 정답표의 고객과 청구서는 그대로 둡니다. 지울까요?")) {
+                        run("대량 전송 기록 지우기", () => post("/v1/demo/bulk/clear"));
+                      }
+                    }}
+                  >
+                    대량 전송 기록 지우기
+                  </button>
+                )}
                 <button disabled={busy || data.queue.waiting > 0} onClick={() => issue("2026-01")}>
                   1월 청구서 만들기
                 </button>
@@ -146,7 +164,6 @@ export default function App() {
           <section className="pending">
             <h2>준비 중 (아직 동작하지 않음)</h2>
             <ul>
-              <li>실제 호출 기록(BurstGPT)으로 만든 입력: 지금 대량 전송은 만들어 낸 값입니다.</li>
               <li>원본 보관과 대사: 원본과 집계를 대조해 어긋나면 청구서 발행을 막습니다.</li>
               <li>깨진 이벤트 격리: 깨진 이벤트를 따로 빼 두고 뒤의 이벤트를 계속 처리합니다.</li>
               <li>월 마감, 이월, 번복: 마감한 달은 고치지 않고 차감 기록을 덧붙입니다.</li>
@@ -175,33 +192,51 @@ function BulkCard({ bulk }: { bulk: BulkStatus }) {
     DONE: "모두 반영됨",
     TIMED_OUT: "기다리다 멈춤 (15분 안에 모두 반영되지 않음)",
   }[bulk.state];
-  const matched = bulk.state === "DONE" && bulk.applied === bulk.accepted && bulk.accepted === bulk.requested;
+  const matched = bulk.state === "DONE" && bulk.applied === bulk.accepted && bulk.accepted === bulk.sent;
+  const active = bulk.state === "SENDING" || bulk.state === "CATCHING_UP";
   const rate = (count: number, seconds: number | null) =>
     seconds && seconds > 0 ? `${seconds}초 · 초당 ${Math.round(count / seconds).toLocaleString("ko-KR")}건` : "재는 중";
   return (
     <section className="card">
       <h2>대량 전송 결과 <span className={matched ? "badge ok" : "badge"}>{label}</span></h2>
       <div className="stage-body">
-        <Num label="보낸 건수" value={bulk.requested} />
+        <div className="wide progress">
+          <ProgressRow label="보내기" done={bulk.sent} total={bulk.requested} />
+          <ProgressRow label="반영" done={bulk.applied} total={Math.max(bulk.accepted, 1)} />
+        </div>
+        <Num label="보낸 건수" value={bulk.sent} />
         <Num label="접수된 건수" value={bulk.accepted} />
         <Num label="반영된 건수" value={bulk.applied} highlight={bulk.applied < bulk.accepted} />
         <Num label="접수되지 않은 건수" value={bulk.notAccepted} highlight={bulk.notAccepted > 0} />
         <div className="wide facts">
           <span>접수까지: {rate(bulk.accepted, bulk.sendSeconds)}</span>
-          <span>보내기 시작부터 모두 반영까지: {rate(bulk.applied, bulk.totalSeconds)} (워커가 멈춰 있던 시간 포함)</span>
+          <span>보내기 시작부터 모두 반영까지: {rate(bulk.applied, bulk.totalSeconds)} (워커를 멈췄다면 그 시간 포함)</span>
           <span>
             {matched
-              ? "보낸 건수와 반영된 건수가 일치합니다."
+              ? `보낸 건수와 반영된 건수가 일치합니다${bulk.stoppedEarly ? " (중간에 멈춘 데까지)" : ""}.`
               : bulk.state === "DONE"
                 ? "건수가 맞지 않습니다."
-                : "끝나면 건수를 대조합니다."}
+                : active
+                  ? "끝나면 DB에 기록된 건수를 세어 대조합니다. 그 전의 반영 건수는 큐에 남은 건수로 어림한 값입니다."
+                  : "끝나지 않았습니다."}
           </span>
         </div>
         <p className="muted wide">
-          가상 고객 1,000곳으로 만들어 낸 데이터입니다. 두 곳이 전체의 절반쯤을 씁니다. 실제 호출 기록(BurstGPT)은 아직 쓰지 않습니다.
+          값의 출처: {bulk.source ?? "확인 중"}. 가상 고객 1,000곳 가운데 두 곳이 전체의 절반쯤을 씁니다.
         </p>
       </div>
     </section>
+  );
+}
+
+function ProgressRow(props: { label: string; done: number; total: number }) {
+  const pct = Math.min(100, (props.done / props.total) * 100);
+  return (
+    <div className="top-row">
+      <span>{props.label}</span>
+      <div className="bar"><div className="bar-fill" style={{ width: `${pct}%` }} /></div>
+      <span className="r">{pct.toFixed(0)}%</span>
+    </div>
   );
 }
 

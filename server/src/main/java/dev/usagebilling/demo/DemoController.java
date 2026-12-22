@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import dev.usagebilling.event.UsageEvent;
 import dev.usagebilling.ingest.IngestService;
-import dev.usagebilling.worker.UsageWorker;
+import dev.usagebilling.worker.WorkerGroup;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -33,11 +33,11 @@ public class DemoController {
 	private final ObjectMapper json;
 	private final JdbcClient jdbc;
 	private final DataSource dataSource;
-	private final ObjectProvider<UsageWorker> worker;
+	private final ObjectProvider<WorkerGroup> worker;
 	private final BulkSender bulk;
 
 	public DemoController(IngestService ingest, ObjectMapper json, JdbcClient jdbc, DataSource dataSource,
-			ObjectProvider<UsageWorker> worker, BulkSender bulk) {
+			ObjectProvider<WorkerGroup> worker, BulkSender bulk) {
 		this.bulk = bulk;
 		this.ingest = ingest;
 		this.json = json;
@@ -87,18 +87,33 @@ public class DemoController {
 		return ResponseEntity.accepted().body(Map.of("started", true));
 	}
 
+	/** 보내는 중인 대량 전송을 멈춘다. 이미 접수된 것은 그대로 처리된다. */
+	@PostMapping("/v1/demo/bulk/stop")
+	public Map<String, Object> stopBulk() {
+		return Map.of("stopped", bulk.cancel());
+	}
+
+	/** 대량 전송으로 생긴 가상 고객의 기록만 지운다. 정답표의 고객과 청구서는 건드리지 않는다. */
+	@PostMapping("/v1/demo/bulk/clear")
+	public ResponseEntity<Map<String, Object>> clearBulk() throws Exception {
+		if (bulk.isActive()) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "대량 전송이 끝난 뒤에 지울 수 있습니다"));
+		}
+		return ResponseEntity.ok(bulk.clear());
+	}
+
 	@PostMapping("/v1/demo/worker/stop")
 	public ResponseEntity<Map<String, Object>> stopWorker() {
-		return withWorker(UsageWorker::stop);
+		return withWorker(WorkerGroup::stop);
 	}
 
 	@PostMapping("/v1/demo/worker/start")
 	public ResponseEntity<Map<String, Object>> startWorker() {
-		return withWorker(UsageWorker::start);
+		return withWorker(WorkerGroup::start);
 	}
 
-	private ResponseEntity<Map<String, Object>> withWorker(java.util.function.Consumer<UsageWorker> action) {
-		UsageWorker w = worker.getIfAvailable();
+	private ResponseEntity<Map<String, Object>> withWorker(java.util.function.Consumer<WorkerGroup> action) {
+		WorkerGroup w = worker.getIfAvailable();
 		if (w == null) {
 			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "worker role is off in this process"));
 		}

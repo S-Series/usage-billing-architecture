@@ -17,22 +17,17 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.errors.WakeupException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
-import org.springframework.context.SmartLifecycle;
 import org.springframework.kafka.core.ConsumerFactory;
-import org.springframework.stereotype.Component;
 
 import dev.usagebilling.AppProperties;
 import dev.usagebilling.event.UsageEvent;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * 워커. 큐에서 읽어 구역별로 묶음을 모으고, 묶음이 차거나 시간이 지나면 한 번에 저장한다 (C-06).
+ * 워커 한 대. 큐에서 읽어 구역별로 묶음을 모으고, 묶음이 차거나 시간이 지나면 한 번에 저장한다 (C-06).
  * 책갈피는 큐가 아니라 DB에 있다. 죽었다 살아나면 DB의 책갈피 다음부터 다시 읽는다 (C-08).
  */
-@Component
-@ConditionalOnProperty(name = "app.role.worker", havingValue = "true", matchIfMissing = true)
-public class UsageWorker implements SmartLifecycle {
+public class UsageWorker {
 
 	private static final Logger log = LoggerFactory.getLogger(UsageWorker.class);
 
@@ -42,6 +37,7 @@ public class UsageWorker implements SmartLifecycle {
 		long expectedOffset;
 		long lastOffset = -1;
 		long firstAddedAtMillis;
+		long droppedByMemory;
 		final List<UsageEvent> events = new ArrayList<>();
 		final Set<String> eventIds = new HashSet<>();
 
@@ -56,11 +52,13 @@ public class UsageWorker implements SmartLifecycle {
 		void resetTo(long offset) {
 			expectedOffset = offset;
 			lastOffset = -1;
+			droppedByMemory = 0;
 			events.clear();
 			eventIds.clear();
 		}
 	}
 
+	private final String name;
 	private final ConsumerFactory<String, String> consumerFactory;
 	private final BatchWriter writer;
 	private final ObjectMapper json;
@@ -74,15 +72,19 @@ public class UsageWorker implements SmartLifecycle {
 	private volatile Consumer<String, String> consumer;
 	private Thread thread;
 
-	public UsageWorker(ConsumerFactory<String, String> consumerFactory, BatchWriter writer, ObjectMapper json,
-			AppProperties props) {
+	public UsageWorker(String name, ConsumerFactory<String, String> consumerFactory, BatchWriter writer,
+			ObjectMapper json, AppProperties props) {
+		this.name = name;
 		this.consumerFactory = consumerFactory;
 		this.writer = writer;
 		this.json = json;
 		this.props = props;
 	}
 
-	@Override
+	public String name() {
+		return name;
+	}
+
 	public synchronized void start() {
 		if (running) {
 			return;
@@ -90,11 +92,10 @@ public class UsageWorker implements SmartLifecycle {
 		pending.clear();
 		recent.clear();
 		running = true;
-		thread = new Thread(this::run, "usage-worker");
+		thread = new Thread(this::run, name);
 		thread.start();
 	}
 
-	@Override
 	public synchronized void stop() {
 		running = false;
 		Consumer<String, String> c = consumer;
@@ -111,9 +112,17 @@ public class UsageWorker implements SmartLifecycle {
 		}
 	}
 
-	@Override
 	public boolean isRunning() {
 		return running;
+	}
+
+	/** 이 워커가 지금 맡고 있는 큐 구역 번호. */
+	public List<Integer> assignedPartitions() {
+		return assigned;
+	}
+
+	private void publishAssigned() {
+		assigned = pending.keySet().stream().map(TopicPartition::partition).sorted().toList();
 	}
 
 	private void run() {
@@ -177,15 +186,6 @@ public class UsageWorker implements SmartLifecycle {
 		}
 	}
 
-	/** 이 워커가 지금 맡고 있는 큐 구역 번호. */
-	public List<Integer> assignedPartitions() {
-		return assigned;
-	}
-
-	private void publishAssigned() {
-		assigned = pending.keySet().stream().map(TopicPartition::partition).sorted().toList();
-	}
-
 	private void accept(TopicPartition tp, Pending p, ConsumerRecord<String, String> r, long now) {
 		if (!p.hasRecords()) {
 			p.firstAddedAtMillis = now;
@@ -202,6 +202,7 @@ public class UsageWorker implements SmartLifecycle {
 		}
 		// 곧바로 온 재전송은 여기서 걸러진다 (C-29). 같은 event_id는 늘 같은 구역으로 온다.
 		if (recent.get(tp).contains(event.eventId(), now) || !p.eventIds.add(event.eventId())) {
+			p.droppedByMemory++;
 			return;
 		}
 		p.events.add(event);
@@ -211,7 +212,7 @@ public class UsageWorker implements SmartLifecycle {
 		long next = p.lastOffset + 1;
 		boolean saved;
 		try {
-			saved = writer.write(tp.topic(), tp.partition(), p.expectedOffset, next, p.events);
+			saved = writer.write(tp.topic(), tp.partition(), p.expectedOffset, next, p.events, p.droppedByMemory);
 		}
 		catch (Exception e) {
 			// 트랜잭션이 취소됐으므로 책갈피도 그대로다. 같은 위치부터 다시 읽는다.

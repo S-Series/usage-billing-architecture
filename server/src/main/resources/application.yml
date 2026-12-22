@@ -10,10 +10,13 @@ spring:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       acks: all
+      compression-type: lz4
       properties:
         enable.idempotence: true
+        linger.ms: 5
     consumer:
       enable-auto-commit: false
+      max-poll-records: ${APP_WORKER_MAX_BATCH:2000}
       properties:
         # 책갈피는 DB에 둔다. 읽을 위치는 워커가 DB에서 가져와 직접 지정한다.
         auto.offset.reset: none
@@ -23,7 +26,7 @@ server:
 
 app:
   topic: ${APP_TOPIC:usage-events}
-  topic-partitions: ${APP_TOPIC_PARTITIONS:3}
+  topic-partitions: ${APP_TOPIC_PARTITIONS:10}
   # 같은 프로그램을 역할별로 따로 띄울 수 있다.
   role:
     ingest: ${APP_ROLE_INGEST:true}
@@ -31,7 +34,9 @@ app:
     billing: ${APP_ROLE_BILLING:true}
   worker:
     group-id: ${APP_WORKER_GROUP:usage-workers}
-    max-batch-size: ${APP_WORKER_MAX_BATCH:500}
+    # 이 프로그램 안에서 띄우는 워커 수. 워커 프로그램을 여러 개 띄워 늘릴 수도 있다.
+    count: ${APP_WORKER_COUNT:1}
+    max-batch-size: ${APP_WORKER_MAX_BATCH:2000}
     linger-ms: ${APP_WORKER_LINGER_MS:200}
     dedupe-memory-seconds: 60
   ingest:
@@ -39,3 +44,5 @@ app:
   # 시연용 기능(정답표 넣기, 워커 멈춤과 재개). 시연 환경에서만 켠다.
   demo:
     enabled: ${APP_DEMO_ENABLED:false}
+    # 대량 전송에 쓰는 실제 호출 기록(BurstGPT). 파일이 없으면 만들어 낸 값을 쓴다.
+    data-file: ${APP_DEMO_DATA_FILE:../data/burstgpt/BurstGPT_1.csv}

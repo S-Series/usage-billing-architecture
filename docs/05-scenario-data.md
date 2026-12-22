@@ -1,7 +1,7 @@
 # 05. 시나리오 데이터 — 시연과 검증에 쓸 입력
 
 - **작성일**: 2026-12-22
-- **문서 상태**: Draft v0.5 (데이터 구성 확정. 내려받기와 생성기 구현은 시작 전)
+- **문서 상태**: Draft v0.6 (데이터 구성 확정. 대량 전송이 1번 파일의 토큰 수와 모델을 사용. 시각 재현과 사고 주입 생성기는 시작 전)
 - **선행 문서**: `01-ingestion.md` (트래픽 가정), `03-data-model.md` (이벤트 스키마), `04-decisions.md` (C-16 대표 시연, C-17 과금 대상, C-18 시나리오 데이터)
 
 ## 1. 바탕 데이터: BurstGPT
@@ -18,6 +18,19 @@
 | 실패 기록 | 응답 토큰이 0인 실패 호출이 섞인 파일과 뺀 파일이 따로 있음 |
 
 2026-12-22에 저장소에서 확인한 내용입니다.
+
+### 받는 방법
+
+데이터 파일은 저장소에 넣지 않습니다. 아래 파일을 받아 `data/burstgpt/BurstGPT_1.csv`에 둡니다 (`data/`는 git에서 제외).
+
+```
+mkdir -p data/burstgpt
+curl -L -o data/burstgpt/BurstGPT_1.csv https://github.com/HPMLL/BurstGPT/releases/download/v2.0/BurstGPT_1.csv
+```
+
+- v2.0 배포본의 1번 파일. 52.3 MB, 1,429,737줄. 응답 토큰이 0인 실패 호출 25,443줄 포함.
+- 열: `Timestamp, Model, Request tokens, Response tokens, Total tokens, Log Type`
+- 파일이 없으면 대량 전송은 만들어 낸 값으로 돌아가고, 화면에 그 사실이 표시됩니다.
 
 ### 고른 이유
 

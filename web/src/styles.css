@@ -91,3 +91,8 @@ h2 .badge { margin-left: 8px; font-weight: 400; }
   from { transform: translate(var(--x1), var(--y1)); }
   to { transform: translate(var(--x2), var(--y2)); }
 }
+
+.diagram .title.compact { font-size: 12px; }
+.diagram .tiny { fill: var(--muted); font-size: 10px; }
+.diagram .box .state { font-size: 12px; }
+.progress { display: flex; flex-direction: column; gap: 2px; }

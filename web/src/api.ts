@@ -1,4 +1,4 @@
-export type Partition = { partition: number; endOffset: number; bookmark: number };
+export type Partition = { partition: number; endOffset: number; bookmark: number; applied: number; duplicates: number };
 
 export type UsageRow = {
   tenantId: string;
@@ -33,7 +33,12 @@ export type Invoice = {
 export type Overview = {
   demoEnabled: boolean;
   queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
-  worker: { present: boolean; running: boolean; partitions: number[]; distinctEvents: number; duplicatesDropped: number };
+  worker: {
+    present: boolean;
+    running: boolean;
+    workers: { name: string; running: boolean; partitions: number[] }[];
+    distinctEvents: number; duplicatesDropped: number;
+  };
   usage: {
     succeededEvents: number;
     failedEvents: number;
@@ -51,12 +56,15 @@ export type Overview = {
 export type BulkStatus = {
   runId: number;
   requested: number;
+  sent: number;
   accepted: number;
   notAccepted: number;
   applied: number;
   state: "SENDING" | "CATCHING_UP" | "DONE" | "TIMED_OUT";
   sendSeconds: number | null;
   totalSeconds: number | null;
+  stoppedEarly: boolean;
+  source: string | null;
 };
 
 export async function getOverview(): Promise<Overview> {

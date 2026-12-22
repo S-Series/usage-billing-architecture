@@ -1,39 +1,28 @@
 package dev.usagebilling.overview;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
-import org.apache.kafka.clients.admin.Admin;
-import org.apache.kafka.clients.admin.OffsetSpec;
-import org.apache.kafka.common.TopicPartition;
-import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import dev.usagebilling.AppProperties;
 import dev.usagebilling.demo.BulkSender;
-import dev.usagebilling.worker.UsageWorker;
+import dev.usagebilling.worker.WorkerGroup;
 
 /**
  * 단계별 현재 숫자를 한 번에 돌려준다. 값은 모두 큐와 DB에서 지금 읽은 것이다.
  */
 @RestController
-public class OverviewController implements DisposableBean {
+public class OverviewController {
 
-	public record Partition(int partition, long endOffset, long bookmark) {
+	public record WorkerInfo(String name, boolean running, List<Integer> partitions) {
 	}
 
-	public record Queue(long accepted, long consumed, long waiting, List<Partition> partitions) {
-	}
-
-	public record Worker(boolean present, boolean running, List<Integer> partitions, long distinctEvents,
+	/** @param running 한 대라도 돌고 있으면 true */
+	public record Worker(boolean present, boolean running, List<WorkerInfo> workers, long distinctEvents,
 			long duplicatesDropped) {
 	}
 
@@ -56,58 +45,40 @@ public class OverviewController implements DisposableBean {
 			BigDecimal totalAmount, String reconciliationStatus, List<InvoiceLine> lines) {
 	}
 
-	public record Overview(boolean demoEnabled, Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
+	public record Overview(boolean demoEnabled, QueueStats.Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
 			BulkSender.Status bulk) {
 	}
 
-	private final Admin admin;
+	private final QueueStats queueStats;
 	private final JdbcClient jdbc;
-	private final AppProperties props;
-	private final ObjectProvider<UsageWorker> worker;
+	private final ObjectProvider<WorkerGroup> workers;
 	private final boolean demoEnabled;
 	private final ObjectProvider<BulkSender> bulk;
 
-	public OverviewController(KafkaAdmin kafkaAdmin, JdbcClient jdbc, AppProperties props,
-			ObjectProvider<UsageWorker> worker, ObjectProvider<BulkSender> bulk,
+	public OverviewController(QueueStats queueStats, JdbcClient jdbc, ObjectProvider<WorkerGroup> workers,
+			ObjectProvider<BulkSender> bulk,
 			@Value("${app.demo.enabled:false}") boolean demoEnabled) {
 		this.bulk = bulk;
-		this.admin = Admin.create(kafkaAdmin.getConfigurationProperties());
+		this.queueStats = queueStats;
 		this.jdbc = jdbc;
-		this.props = props;
-		this.worker = worker;
+		this.workers = workers;
 		this.demoEnabled = demoEnabled;
 	}
 
 	@GetMapping("/v1/overview")
 	public Overview overview() throws Exception {
-		Queue queue = queue();
-		long distinct = jdbc.sql("SELECT count(*) FROM processed_events").query(Long.class).single();
-		UsageWorker w = worker.getIfAvailable();
+		QueueStats.Queue queue = queueStats.read();
+		WorkerGroup group = workers.getIfAvailable();
+		List<WorkerInfo> infos = group == null ? List.of()
+				: group.workers()
+					.stream()
+					.map(w -> new WorkerInfo(w.name(), w.isRunning(), w.assignedPartitions()))
+					.toList();
 		return new Overview(demoEnabled, queue,
-				new Worker(w != null, w != null && w.isRunning(), w == null ? List.of() : w.assignedPartitions(), distinct, queue.consumed() - distinct), usage(),
-				invoices(), bulk.stream().findFirst().map(BulkSender::status).orElse(null));
-	}
-
-	private Queue queue() throws Exception {
-		Map<TopicPartition, OffsetSpec> request = new HashMap<>();
-		for (int p = 0; p < props.topicPartitions(); p++) {
-			request.put(new TopicPartition(props.topic(), p), OffsetSpec.latest());
-		}
-		var ends = admin.listOffsets(request).all().get(5, TimeUnit.SECONDS);
-		Map<Integer, Long> bookmarks = new HashMap<>();
-		jdbc.sql("SELECT partition_no, next_offset FROM queue_offsets WHERE topic = :topic")
-			.param("topic", props.topic())
-			.query((rs, n) -> bookmarks.put(rs.getInt(1), rs.getLong(2)))
-			.list();
-		List<Partition> partitions = ends.entrySet()
-			.stream()
-			.map(e -> new Partition(e.getKey().partition(), e.getValue().offset(),
-					bookmarks.getOrDefault(e.getKey().partition(), 0L)))
-			.sorted(java.util.Comparator.comparingInt(Partition::partition))
-			.toList();
-		long accepted = partitions.stream().mapToLong(Partition::endOffset).sum();
-		long consumed = partitions.stream().mapToLong(Partition::bookmark).sum();
-		return new Queue(accepted, consumed, accepted - consumed, partitions);
+				new Worker(group != null, group != null && group.isRunning(), infos, queue.applied(),
+						queue.duplicates()),
+				usage(),
+				invoices(), bulk.stream().findFirst().map(b -> b.status(queue.waiting())).orElse(null));
 	}
 
 	private Usage usage() {
@@ -160,10 +131,5 @@ public class OverviewController implements DisposableBean {
 			return new Invoice(id, rs.getString(2), rs.getString(3), rs.getBigDecimal(4).stripTrailingZeros(),
 					rs.getBigDecimal(5), rs.getString(6), lines);
 		}).list();
-	}
-
-	@Override
-	public void destroy() {
-		admin.close();
 	}
 }

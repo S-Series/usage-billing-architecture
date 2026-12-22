@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.function.BooleanSupplier;
 
 import javax.sql.DataSource;
@@ -38,6 +39,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class WorkerCrashRecoveryTest {
 
 	static final int EVENTS = 30;
+	static final int PARTITIONS = 10;
 	static final String WORKER_APP_NAME = "worker-under-test";
 
 	@Value("${local.server.port}")
@@ -82,7 +84,7 @@ class WorkerCrashRecoveryTest {
 	private void killWhileBlockedThenRecover(String lockSql, String blockedQueryPattern) throws Exception {
 		Process first = startWorker("first");
 		Map<Integer, Long> bookmarksBefore = bookmarks();
-		assertThat(bookmarksBefore).hasSize(3);
+		assertThat(bookmarksBefore).hasSize(PARTITIONS);
 
 		try (Connection lock = dataSource.getConnection()) {
 			lock.setAutoCommit(false);
@@ -157,7 +159,7 @@ class WorkerCrashRecoveryTest {
 		return sum;
 	}
 
-	/** 워커 역할만 켠 서버를 별도 프로세스로 띄우고, 큐 구역 세 개를 모두 배정받을 때까지 기다린다. */
+	/** 워커 역할만 켠 서버를 별도 프로세스로 띄우고, 큐 구역을 모두 배정받을 때까지 기다린다. */
 	private Process startWorker(String name) throws Exception {
 		String java = ProcessHandle.current().info().command().orElseThrow();
 		File log = new File("build/worker-" + tenant + "-" + name + ".log");
@@ -181,8 +183,8 @@ class WorkerCrashRecoveryTest {
 			assertThat(p.isAlive()).as("worker process is running, see " + log).isTrue();
 			try {
 				String out = Files.readString(log.toPath());
-				return out.contains("assigned usage-events-0") && out.contains("assigned usage-events-1")
-						&& out.contains("assigned usage-events-2");
+				return IntStream.range(0, PARTITIONS)
+					.allMatch(i -> out.contains("assigned usage-events-" + i + " "));
 			}
 			catch (java.io.IOException e) {
 				return false;

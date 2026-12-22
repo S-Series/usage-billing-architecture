@@ -58,6 +58,14 @@ public class BatchWriter {
 	 * @return 저장했으면 true. 책갈피 위치가 맞지 않아 거절됐으면 false (C-07). 이때는 아무것도 반영되지 않는다.
 	 */
 	public boolean write(String topic, int partition, long expectedOffset, long nextOffset, List<UsageEvent> events) {
+		return write(topic, partition, expectedOffset, nextOffset, events, 0);
+	}
+
+	/**
+	 * @param alreadyDropped 워커가 자기 기억으로 이미 걸러 낸 중복 건수. 책갈피 행의 중복 건수에 더한다.
+	 */
+	public boolean write(String topic, int partition, long expectedOffset, long nextOffset, List<UsageEvent> events,
+			long alreadyDropped) {
 		return Boolean.TRUE.equals(tx.execute(status -> {
 			// 1. 책갈피를 조건부로 옮긴다. 이 행의 잠금이 같은 구역을 쓰려는 다른 워커를 줄 세운다.
 			int moved = jdbc.sql("""
@@ -75,12 +83,21 @@ public class BatchWriter {
 				status.setRollbackOnly();
 				return false;
 			}
-			if (events.isEmpty()) {
+			// 2. event_id를 기록한다. 이미 있던 것은 돌려받지 못하므로 새 이벤트만 가려진다.
+			Set<String> fresh = events.isEmpty() ? Set.of() : insertProcessedEvents(events);
+			jdbc.sql("""
+					UPDATE queue_offsets
+					   SET applied_count = applied_count + :applied, duplicate_count = duplicate_count + :duplicates
+					 WHERE topic = :topic AND partition_no = :partition
+					""")
+				.param("applied", fresh.size())
+				.param("duplicates", alreadyDropped + events.size() - fresh.size())
+				.param("topic", topic)
+				.param("partition", partition)
+				.update();
+			if (fresh.isEmpty()) {
 				return true;
 			}
-
-			// 2. event_id를 기록한다. 이미 있던 것은 돌려받지 못하므로 새 이벤트만 가려진다.
-			Set<String> fresh = insertProcessedEvents(events);
 
 			// 3. 새 이벤트만 메모리에서 합친 뒤 더한다.
 			Map<UsageKey, long[]> sums = new HashMap<>();
