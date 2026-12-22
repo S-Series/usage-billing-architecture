@@ -43,6 +43,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
 
   const unit = dotUnit(Math.max(0, ...rates.into, ...workerRate));
   const flowing = totalIn > 0 || totalOut > 0;
+  const closedCount = data.periods.filter((p) => p.status === "CLOSED").length;
   // 어긋난 날짜가 있으면 그것을, 없으면 가장 최근 날짜를 보여 준다.
   const recon = data.reconciliations.find((r) => r.status === "MISMATCHED") ?? data.reconciliations[0];
 
@@ -162,11 +163,15 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
                 : `대사: 불일치 ${n(recon.diffCount)}곳 (${recon.ingestedDate})`}
           </text>
         </Box>
-        {["깨진 이벤트 격리", "월 마감 · 이월 · 번복"].map((label, i) => (
+        <Box x={290} y={722} w={240} h={66} title="월 마감과 이월" state={`${closedCount}개 달 마감`} tone="ok">
+          <text x={304} y={762} className="small">열린 달 {data.periods.length - closedCount}개</text>
+          <text x={304} y={778} className="small">대사가 맞아야 마감되고 청구서가 나옴</text>
+        </Box>
+        {["깨진 이벤트 격리 · 번복과 환불"].map((label) => (
           <g key={label} className="pending-box">
-            <rect x={290 + i * 270} y={732} width={240} height={50} rx={10} />
-            <text x={410 + i * 270} y={753} textAnchor="middle" className="small">{label}</text>
-            <text x={410 + i * 270} y={772} textAnchor="middle" className="small">준비 중</text>
+            <rect x={560} y={732} width={240} height={50} rx={10} />
+            <text x={680} y={753} textAnchor="middle" className="small">{label}</text>
+            <text x={680} y={772} textAnchor="middle" className="small">준비 중</text>
           </g>
         ))}
       </svg>

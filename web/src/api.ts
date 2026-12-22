@@ -12,6 +12,7 @@ export type UsageRow = {
 };
 
 export type InvoiceLine = {
+  usagePeriodId: string;
   model: string;
   metricType: string;
   quantity: number;
@@ -61,6 +62,17 @@ export type Overview = {
   demoEnabled: boolean;
   archive: { present: boolean; running: boolean; archived: number; behind: number; sizeBytes: number };
   reconciliations: Reconciliation[];
+  periods: {
+    periodId: string;
+    status: "OPEN" | "CLOSED";
+    graceUntil: string;
+    closedAt: string | null;
+    tenants: number;
+    invoices: number;
+    invoicedTotal: number;
+    carriedInTokens: number;
+  }[];
+  invoiceCount: number;
   queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
   worker: {
     present: boolean;
@@ -99,7 +111,9 @@ export type BulkStatus = {
 export async function getOverview(): Promise<Overview> {
   const res = await fetch("/v1/overview");
   if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
-  return res.json();
+  const data = (await res.json()) as Overview;
+  // 서버가 화면보다 예전 것이어도 화면이 깨지지 않게 한다.
+  return { ...data, reconciliations: data.reconciliations ?? [], periods: data.periods ?? [] };
 }
 
 export async function post(path: string, body?: unknown): Promise<unknown> {
@@ -109,6 +123,9 @@ export async function post(path: string, body?: unknown): Promise<unknown> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error ?? `서버 응답 ${res.status}`);
+  if (!res.ok) {
+    const d = data as { error?: string; reasons?: string[] };
+    throw new Error(d.reasons?.join(" / ") ?? d.error ?? `서버 응답 ${res.status}`);
+  }
   return data;
 }

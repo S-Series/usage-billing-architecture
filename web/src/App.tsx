@@ -58,8 +58,7 @@ export default function App() {
     }
   };
 
-  const issue = (periodId: string) =>
-    run(`${periodId} 청구서 만들기`, () => post("/v1/invoices", { tenant_id: TENANT, period_id: periodId }));
+  const close = (periodId: string) => run(`${periodId} 마감`, () => post(`/v1/periods/${periodId}/close`));
 
   return (
     <main>
@@ -129,18 +128,12 @@ export default function App() {
                     대량 전송 기록 지우기
                   </button>
                 )}
-                <button disabled={busy || data.queue.waiting > 0} onClick={() => issue("2026-01")}>
-                  1월 청구서 만들기
-                </button>
-                <button disabled={busy || data.queue.waiting > 0} onClick={() => issue("2026-02")}>
-                  2월 청구서 만들기
+                <button disabled={busy} onClick={() => run("늦은 사용량 보내기", () => post("/v1/demo/late-event"))}>
+                  1월에 쓴 늦은 사용량 1건 보내기
                 </button>
               </div>
             ) : (
               <p className="muted">시연 조작은 서버를 APP_DEMO_ENABLED=true 로 띄웠을 때만 켜집니다.</p>
-            )}
-            {data.demoEnabled && data.queue.waiting > 0 && (
-              <p className="muted">큐에서 기다리는 건이 있는 동안에는 청구서를 만들 수 없습니다. 한 번 만든 청구서는 고치지 않기 때문입니다.</p>
             )}
             {notice && <p className="notice">{notice}</p>}
           </section>
@@ -150,6 +143,8 @@ export default function App() {
           </section>
 
           {data.bulk && <BulkCard bulk={data.bulk} />}
+
+          <PeriodCard data={data} busy={busy} onClose={close} notice={notice?.includes("마감") ? notice : null} />
 
           <ReconCard
             data={data}
@@ -174,6 +169,9 @@ export default function App() {
           <section className="card">
             <h2>청구서</h2>
             <p className="desc">요청 시각의 단가를 붙여 끝까지 계산한 뒤, 마지막에 한 번만 반올림합니다.</p>
+            {data.invoiceCount > data.invoices.length && (
+              <p className="muted">전체 {data.invoiceCount.toLocaleString("ko-KR")}장 가운데 {data.invoices.length}장만 보여 줍니다.</p>
+            )}
             {data.invoices.length === 0 ? (
               <p className="muted">아직 만든 청구서가 없습니다.</p>
             ) : (
@@ -184,9 +182,8 @@ export default function App() {
           <section className="pending">
             <h2>준비 중 (아직 동작하지 않음)</h2>
             <ul>
-              <li>대사가 어긋났을 때 청구서 발행을 막는 것: 대사 결과는 나오지만 아직 청구와 묶여 있지 않습니다.</li>
               <li>깨진 이벤트 격리: 깨진 이벤트를 따로 빼 두고 뒤의 이벤트를 계속 처리합니다.</li>
-              <li>월 마감, 이월, 번복: 마감한 달은 고치지 않고 차감 기록을 덧붙입니다.</li>
+              <li>번복과 환불: 마감 뒤에 더 청구한 것이 드러나면 차감 기록을 덧붙이고 돌려줍니다.</li>
               <li>게이트웨이 재시도: 접수 확인을 못 받으면 같은 event_id로 다시 보냅니다.</li>
             </ul>
           </section>
@@ -202,6 +199,62 @@ function Num(props: { label: string; value: number; highlight?: boolean }) {
       <span className="value">{props.value.toLocaleString("ko-KR")}</span>
       <span className="label">{props.label}</span>
     </div>
+  );
+}
+
+function PeriodCard(props: { data: Overview; busy: boolean; onClose: (periodId: string) => void; notice: string | null }) {
+  const { data } = props;
+  const now = Date.now();
+  return (
+    <section className="card">
+      <h2>월 마감</h2>
+      <p className="muted">
+        청구서는 마감할 때에만 만들어집니다. 큐에 기다리는 건이 없고, 원본과 집계의 사용량이 일치하고, 원본으로 다시 계산한 금액이
+        같아야 마감됩니다. 하나라도 걸리면 아무것도 바뀌지 않고 이유가 나옵니다. 마감된 달의 숫자와 청구서는 고치지 않습니다.
+      </p>
+      {props.notice && <p className="notice">{props.notice}</p>}
+      {data.periods.length === 0 ? (
+        <p className="muted">아직 사용량이 들어온 달이 없습니다.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>청구 월 (UTC)</th>
+              <th>상태</th>
+              <th className="r">고객 수</th>
+              <th className="r">이월되어 들어온 토큰</th>
+              <th className="r">청구서</th>
+              <th className="r">청구액 합계</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.periods.map((p) => {
+              const inGrace = new Date(p.graceUntil).getTime() > now;
+              return (
+                <tr key={p.periodId}>
+                  <td>{p.periodId}</td>
+                  <td className={p.status === "CLOSED" ? "ok-text" : undefined}>
+                    {p.status === "CLOSED" ? "마감됨" : inGrace ? "열림 (아직 끝나지 않은 달)" : "열림"}
+                  </td>
+                  <td className="r">{p.tenants.toLocaleString("ko-KR")}</td>
+                  <td className="r">{p.carriedInTokens.toLocaleString("ko-KR")}</td>
+                  <td className="r">{p.invoices.toLocaleString("ko-KR")}장</td>
+                  <td className="r">{p.invoicedTotal.toLocaleString("ko-KR")}원</td>
+                  <td className="r">
+                    {p.status === "OPEN" && !inGrace && (
+                      <button disabled={props.busy} onClick={() => props.onClose(p.periodId)}>
+                        마감하기
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }
 
@@ -416,7 +469,8 @@ function InvoiceCard({ invoice }: { invoice: Invoice }) {
   return (
     <div className="invoice wide">
       <h4>
-        {invoice.tenantId} · {invoice.periodId} 청구서
+        {invoice.tenantId} · {invoice.periodId} 청구서{" "}
+        {invoice.reconciliationStatus === "MATCHED" && <span className="badge ok">대사 통과</span>}
       </h4>
       <table>
         <thead>
@@ -432,7 +486,10 @@ function InvoiceCard({ invoice }: { invoice: Invoice }) {
         <tbody>
           {invoice.lines.map((l, i) => (
             <tr key={i}>
-              <td>{l.model}</td>
+              <td>
+                {l.model}
+                {l.usagePeriodId !== invoice.periodId && <span className="badge"> {l.usagePeriodId} 사용분 이월</span>}
+              </td>
               <td>{METRIC[l.metricType] ?? l.metricType}</td>
               <td>{l.priceFrom}</td>
               <td className="r">{l.quantity.toLocaleString("ko-KR")}</td>
