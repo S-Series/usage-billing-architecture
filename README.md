@@ -352,4 +352,28 @@ cd server
 | `POST /v1/invoices` | 고객과 청구 월을 받아 청구서를 만듦 |
 | `GET /v1/invoices/{tenant_id}/{period_id}` | 청구서 조회 |
 
+### 화면
+
+`web/`에 흐름을 위에서 아래로 보여 주는 화면이 있습니다 (React, TypeScript, Vite). 단계별 숫자는 서버가 큐와 DB에서 읽은 값이고 1초마다 새로 읽습니다. 정답표 넣기와 워커 멈춤·재개 같은 시연 조작은 서버를 `APP_DEMO_ENABLED=true`로 띄웠을 때만 켜집니다.
+
+```
+docker compose up -d
+cd server
+APP_DEMO_ENABLED=true ./gradlew bootRun
+```
+
+```
+cd web
+npm install
+npm run dev
+```
+
+브라우저에서 `http://localhost:5173`을 엽니다.
+
+![청구서까지 진행한 화면](docs/images/screen-invoice.png)
+
+### 장애 복구 시험
+
+`./gradlew test`에는 워커를 별도 프로세스로 띄워 저장 직전(V-03)과 저장 트랜잭션 도중(V-04)에 강제 종료한 뒤 되살리는 시험이 들어 있습니다. 되살아난 워커가 DB의 책갈피 다음부터 읽어 유실과 중복 반영이 없는지, 기억이 비어 있는 새 워커에 같은 이벤트를 다시 보내도 한 번만 반영되는지, 늦게 깨어난 워커의 묶음이 거절되는지를 확인합니다.
+
 접속 정보는 환경 변수(`DB_URL`, `DB_USER`, `DB_PASSWORD`, `KAFKA_BOOTSTRAP_SERVERS`)로 받습니다. `APP_ROLE_INGEST`, `APP_ROLE_WORKER`, `APP_ROLE_BILLING`을 `false`로 두면 그 역할을 끄고 띄울 수 있어, 수집 서버와 워커를 따로 늘릴 수 있습니다.

@@ -1,0 +1,62 @@
+export type Partition = { partition: number; endOffset: number; bookmark: number };
+
+export type UsageRow = {
+  tenantId: string;
+  model: string;
+  metricType: string;
+  status: string;
+  startedHour: string;
+  periodId: string;
+  amount: number;
+  eventCount: number;
+};
+
+export type InvoiceLine = {
+  model: string;
+  metricType: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+  priceFrom: string;
+};
+
+export type Invoice = {
+  invoiceId: number;
+  tenantId: string;
+  periodId: string;
+  exactAmount: number;
+  totalAmount: number;
+  reconciliationStatus: string;
+  lines: InvoiceLine[];
+};
+
+export type Overview = {
+  demoEnabled: boolean;
+  queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
+  worker: { present: boolean; running: boolean; distinctEvents: number; duplicatesDropped: number };
+  usage: {
+    succeededEvents: number;
+    failedEvents: number;
+    billableTokens: number;
+    failedTokens: number;
+    rows: UsageRow[];
+  };
+  invoices: Invoice[];
+};
+
+export async function getOverview(): Promise<Overview> {
+  const res = await fetch("/v1/overview");
+  if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
+  return res.json();
+}
+
+export async function post(path: string, body?: unknown): Promise<unknown> {
+  const res = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string }).error ?? `서버 응답 ${res.status}`);
+  return data;
+}
