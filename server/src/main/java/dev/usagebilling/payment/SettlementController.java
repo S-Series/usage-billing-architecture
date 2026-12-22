@@ -1,5 +1,6 @@
 package dev.usagebilling.payment;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -22,15 +23,54 @@ public class SettlementController {
 	public record ReverseRequest(@JsonProperty("event_id") String eventId, String reason) {
 	}
 
+	public record ConfirmRequest(String orderId, String paymentKey, BigDecimal amount) {
+	}
+
+	public record FailRequest(String orderId, String code, String message) {
+	}
+
 	private final SettlementService settlements;
 
 	public SettlementController(SettlementService settlements) {
 		this.settlements = settlements;
 	}
 
-	@PostMapping("/v1/invoices/{tenantId}/{periodId}/pay")
-	public SettlementService.Settlement pay(@PathVariable String tenantId, @PathVariable String periodId) {
-		return settlements.pay(tenantId, periodId);
+	/** 고객에게 받을 돈. 최소 결제 금액에 못 미치면 다음 달 청구서와 합쳐 받는다. */
+	@GetMapping("/v1/tenants/{tenantId}/account")
+	public SettlementService.Account account(@PathVariable String tenantId) {
+		return settlements.account(tenantId);
+	}
+
+	/** 결제 시작. 받을 청구서를 모아 주문을 만들고, 화면이 결제창을 여는 데 필요한 것을 돌려준다. */
+	@PostMapping("/v1/tenants/{tenantId}/checkout")
+	public SettlementService.CheckoutResult checkout(@PathVariable String tenantId) {
+		return settlements.checkout(tenantId);
+	}
+
+	/** 결제 확정. 결제창에서 돌아온 결제 번호, 주문 번호, 금액을 받아 금액을 대조한 뒤 결제 회사에 확정을 요청한다. */
+	@PostMapping("/v1/payments/confirm")
+	public SettlementService.Account confirm(@RequestBody ConfirmRequest request) {
+		return settlements.confirm(request.orderId(), request.paymentKey(), request.amount());
+	}
+
+	/** 고객이 결제창에서 승인하지 않았을 때 화면이 알린다. */
+	@PostMapping("/v1/payments/fail")
+	public Map<String, Object> fail(@RequestBody FailRequest request) {
+		String reason = (request.code() == null ? "" : request.code() + " ")
+				+ (request.message() == null ? "" : request.message());
+		settlements.fail(request.orderId(), reason.trim());
+		return Map.of("orderId", String.valueOf(request.orderId()));
+	}
+
+	/** 받았는지 알 수 없어 사람이 봐야 하는 결제. */
+	@GetMapping("/v1/payments/attention")
+	public List<SettlementService.Payment> paymentsNeedingAttention() {
+		return settlements.paymentsNeedingAttention();
+	}
+
+	@PostMapping("/v1/payments/{orderId}/retry")
+	public SettlementService.Account retryPayment(@PathVariable String orderId) {
+		return settlements.retryPaymentByOperator(orderId);
 	}
 
 	@GetMapping("/v1/invoices/{tenantId}/{periodId}/settlement")
@@ -44,7 +84,7 @@ public class SettlementController {
 		return settlements.reverse(request.eventId(), request.reason());
 	}
 
-	/** 자동 재시도를 다 쓰고도 끝나지 않아 사람이 봐야 하는 환불. */
+	/** 자동 재시도를 다 쓰고도 끝나지 않았거나 결제 회사가 거절해 사람이 봐야 하는 환불. */
 	@GetMapping("/v1/refunds/attention")
 	public List<SettlementService.Refund> attention() {
 		return settlements.needingAttention();

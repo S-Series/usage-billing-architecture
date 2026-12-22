@@ -101,30 +101,74 @@ public class DemoController {
 
 	public static final String DOUBLE_CHARGE_EVENT_ID = "evt_answer_4_again";
 
+	/**
+	 * 두 번째 고객(tenant_B)의 이벤트 다섯 줄을 보낸다. 100원 미만 청구서를 다음 달과 합쳐 받는 것과
+	 * 결제 뒤의 부분 환불을 보여 주기 위한 고객이다. 마지막 줄은 4번 호출이 다른 event_id로 한 번 더 들어온 것이다.
+	 * 1월 64.4(64원), 2월 94.2(94원)라서 한 달씩은 최소 결제 금액에 못 미치고 합치면 158원이다.
+	 */
+	@PostMapping("/v1/demo/tenant-b")
+	public Map<String, Object> sendTenantB() throws Exception {
+		synchronized (this) {
+			long seeded = jdbc.sql("SELECT count(*) FROM tenants WHERE tenant_id = 'tenant_A'")
+				.query(Long.class)
+				.single();
+			if (seeded == 0) {
+				// 단가표는 정답표의 것을 그대로 쓴다.
+				new ResourceDatabasePopulator(new ClassPathResource("demo/answer-table/seed.sql")).execute(dataSource);
+			}
+			jdbc.sql("INSERT INTO tenants (tenant_id, name) VALUES ('tenant_B', '고객 B') ON CONFLICT DO NOTHING").update();
+		}
+		List<String> lines = new ClassPathResource("demo/tenant-b/events.jsonl")
+			.getContentAsString(StandardCharsets.UTF_8)
+			.lines()
+			.filter(l -> !l.isBlank())
+			.toList();
+		int accepted = 0;
+		for (String line : lines) {
+			if (ingest.accept(json.readValue(line, UsageEvent.class))) {
+				accepted++;
+			}
+		}
+		return Map.of("sent", lines.size(), "accepted", accepted);
+	}
+
 	/** 가짜 결제 회사가 환불 요청을 거절하게 하거나, 다시 받게 한다. */
 	@PostMapping("/v1/demo/gateway/refund-failure/{state}")
 	public Map<String, Object> refundFailure(@PathVariable String state) {
-		FakePaymentGateway gateway = fakeGateway.getIfAvailable();
-		if (gateway == null) {
-			return Map.of("error", "가짜 결제 회사를 쓰고 있지 않습니다");
-		}
-		gateway.setFailRefunds(state.equals("on"));
-		return Map.of("failingRefunds", gateway.isFailingRefunds());
+		return withFake(gateway -> {
+			gateway.setFailRefunds(state.equals("on"));
+			return Map.of("failingRefunds", gateway.isFailingRefunds());
+		});
 	}
 
 	/** 가짜 결제 회사가 다음 환불 한 번을 처리는 하되 응답을 잃어버리게 한다. */
 	@PostMapping("/v1/demo/gateway/lose-next-refund-response")
 	public Map<String, Object> loseNextRefundResponse() {
-		FakePaymentGateway gateway = fakeGateway.getIfAvailable();
-		if (gateway == null) {
-			return Map.of("error", "가짜 결제 회사를 쓰고 있지 않습니다");
+		return withFake(gateway -> {
+			gateway.loseNextRefundResponse();
+			return Map.of("armed", true);
+		});
+	}
+
+	/** 가짜 결제 회사가 다음 결제 확정 한 번을 처리는 하되 응답을 잃어버리게 한다. */
+	@PostMapping("/v1/demo/gateway/lose-next-confirm-response")
+	public Map<String, Object> loseNextConfirmResponse() {
+		return withFake(gateway -> {
+			gateway.loseNextConfirmResponse();
+			return Map.of("armed", true);
+		});
+	}
+
+	/** 사고를 일으키는 조작은 가짜 결제 회사를 쓰고 있을 때만 된다. */
+	private Map<String, Object> withFake(java.util.function.Function<FakePaymentGateway, Map<String, Object>> action) {
+		if (gateways.active() instanceof FakePaymentGateway fake) {
+			return action.apply(fake);
 		}
-		gateway.loseNextRefundResponse();
-		return Map.of("armed", true);
+		return Map.of("error", "가짜 결제 회사를 쓰고 있지 않습니다");
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
-	private ObjectProvider<FakePaymentGateway> fakeGateway;
+	private dev.usagebilling.payment.PaymentGateways gateways;
 
 	public record BulkRequest(int count) {
 	}

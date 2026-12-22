@@ -29,7 +29,9 @@ import tools.jackson.databind.ObjectMapper;
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
 		properties = { "app.demo.enabled=true", "spring.application.name=reversal-test", "app.refund.retry-ms=300",
-				"app.refund.max-attempts=3" })
+				"app.refund.max-attempts=3",
+				// 정답표의 22원으로 반올림과 환불을 끝까지 보려고 최소 결제 금액을 끈다. 최소 금액은 다른 시험에서 본다.
+				"app.payment.minimum-amount=1" })
 class ReversalRefundTest {
 
 	@Value("${local.server.port}")
@@ -56,13 +58,17 @@ class ReversalRefundTest {
 		assertThat(reverse("evt_answer_6", 409).path("error").asString()).contains("마감 뒤에");
 
 		post("/v1/periods/2026-01/close", "", 200);
-		post("/v1/periods/2026-02/close", "", 200);
 		long usageBefore = jdbc.sql("SELECT sum(amount) FROM usage_sharded").query(Long.class).single();
 
-		// 1. 결제. 22.087을 한 번 반올림한 22원을 받는다. 두 번 눌러도 한 번만 받는다.
-		JsonNode paid = post("/v1/invoices/tenant_A/2026-01/pay", "", 200);
-		assertThat(paid.path("paid").asInt()).isEqualTo(22);
-		post("/v1/invoices/tenant_A/2026-01/pay", "", 409);
+		// 1. 결제. 22.087을 한 번 반올림한 22원을 받는다. 확정 요청이 두 번 와도 한 번만 받는다.
+		JsonNode checkout = post("/v1/tenants/tenant_A/checkout", "", 200);
+		assertThat(checkout.path("amount").asInt()).isEqualTo(22);
+		String confirm = "{\"orderId\":\"" + checkout.path("orderId").asString() + "\",\"paymentKey\":\""
+				+ checkout.path("autoPaymentKey").asString() + "\",\"amount\":22}";
+		post("/v1/payments/confirm", confirm, 200);
+		post("/v1/payments/confirm", confirm, 200);
+		assertThat(get("/v1/invoices/tenant_A/2026-01/settlement").path("paid").asInt()).isEqualTo(22);
+		assertThat(post("/v1/tenants/tenant_A/checkout", "", 409).path("error").asString()).contains("받을 금액이 없습니다");
 		assertThat(gateway.totalCharged()).isEqualByComparingTo("22");
 
 		// 2. 6번 호출(0.652)을 번복한다. 22.087 - 0.652 = 21.435, 다시 반올림하면 21원. 1원을 바로 돌려준다.
@@ -116,10 +122,18 @@ class ReversalRefundTest {
 			.isEqualByComparingTo("22.087");
 
 		// 7. 아직 결제하지 않은 2월 청구서(0.8, 1원). 번복하면 환불 없이 받을 금액만 0원으로 줄어든다.
+		//    결제창을 열어 둔 채 번복하면 그 주문은 닫혀, 예전 금액으로는 확정되지 않는다.
+		post("/v1/periods/2026-02/close", "", 200);
+		JsonNode stale = post("/v1/tenants/tenant_A/checkout", "", 200);
+		assertThat(stale.path("amount").asInt()).isEqualTo(1);
 		JsonNode unpaid = reverse("evt_answer_7", 200);
 		assertThat(unpaid.path("adjustedTotal").asInt()).isZero();
 		assertThat(unpaid.path("refunds")).isEmpty();
-		assertThat(post("/v1/invoices/tenant_A/2026-02/pay", "", 409).path("error").asString()).contains("받을 금액이 없습니다");
+		assertThat(post("/v1/payments/confirm", "{\"orderId\":\"" + stale.path("orderId").asString()
+				+ "\",\"paymentKey\":\"" + stale.path("autoPaymentKey").asString() + "\",\"amount\":1}", 409)
+			.path("error")
+			.asString()).contains("닫힌 결제");
+		assertThat(post("/v1/tenants/tenant_A/checkout", "", 409).path("error").asString()).contains("받을 금액이 없습니다");
 		assertThat(gateway.totalCharged()).isEqualByComparingTo("22");
 	}
 

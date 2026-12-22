@@ -1,0 +1,5 @@
+{"schema_version":"v1","event_id":"evt_b_1","tenant_id":"tenant_B","model":"4-hydrogen","usage":{"input_tokens":1200,"output_tokens":900},"started_at":"2026-01-08T03:00:00Z","completed_at":"2026-01-08T03:00:12Z","status":"succeeded"}
+{"schema_version":"v1","event_id":"evt_b_2","tenant_id":"tenant_B","model":"neon","usage":{"input_tokens":2000,"output_tokens":1000},"started_at":"2026-01-18T07:30:00Z","completed_at":"2026-01-18T07:30:06Z","status":"succeeded"}
+{"schema_version":"v1","event_id":"evt_b_3","tenant_id":"tenant_B","model":"4-hydrogen","usage":{"input_tokens":1500,"output_tokens":1200},"started_at":"2026-02-05T01:00:00Z","completed_at":"2026-02-05T01:00:15Z","status":"succeeded"}
+{"schema_version":"v1","event_id":"evt_b_4","tenant_id":"tenant_B","model":"neon","usage":{"input_tokens":3000,"output_tokens":1800},"started_at":"2026-02-10T09:00:00Z","completed_at":"2026-02-10T09:00:08Z","status":"succeeded"}
+{"schema_version":"v1","event_id":"evt_b_4_again","tenant_id":"tenant_B","model":"neon","usage":{"input_tokens":3000,"output_tokens":1800},"started_at":"2026-02-10T09:00:00Z","completed_at":"2026-02-10T09:00:08Z","status":"succeeded"}

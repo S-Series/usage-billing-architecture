@@ -2,6 +2,12 @@
 spring:
   application:
     name: usage-billing
+  config:
+    # 토스 테스트 키를 넣는 로컬 파일(저장소 맨 위의 .env, git에 올리지 않음)이 있으면 읽는다.
+    # 서버를 server/ 에서 띄우든 저장소 맨 위에서 띄우든 찾는다. 같은 이름의 환경 변수가 있으면 환경 변수가 먼저다.
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/billing}
     username: ${DB_USER:billing}
@@ -37,10 +43,19 @@ app:
     billing: ${APP_ROLE_BILLING:true}
     archiver: ${APP_ROLE_ARCHIVER:true}
   payment:
-    # 결제 회사. fake는 돈이 움직이지 않는 가짜 구현이다.
-    provider: ${APP_PAYMENT_PROVIDER:fake}
+    # 결제 회사. auto는 토스 테스트 키가 들어 있으면 토스페이먼츠(테스트 모드), 없거나 더미값이면 fake를 쓴다.
+    # fake는 돈이 움직이지 않는 가짜 구현이다.
+    provider: ${APP_PAYMENT_PROVIDER:auto}
+    # 받을 돈의 합이 이 금액에 못 미치면 받지 않고 두었다가 다음 달 청구서와 합쳐 받는다. 토스 카드 결제의 최소 금액이 100원이다.
+    minimum-amount: ${APP_PAYMENT_MINIMUM_AMOUNT:100}
+  toss:
+    # 테스트 키(test_ 로 시작)만 받는다. 값은 환경 변수나 .env 로만 넣는다.
+    client-key: ${TOSS_CLIENT_KEY:}
+    secret-key: ${TOSS_SECRET_KEY:}
+    base-url: ${TOSS_API_BASE_URL:https://api.tosspayments.com}
+    timeout-ms: ${TOSS_TIMEOUT_MS:30000}
   refund:
-    # 환불이 실패하면 이 간격으로 다시 시도하고, 이 횟수를 넘으면 사람이 보도록 남긴다.
+    # 결제 확정이나 환불의 결과를 알 수 없으면 이 간격으로 다시 묻고, 이 횟수를 넘으면 사람이 보도록 남긴다.
     retry-ms: ${APP_REFUND_RETRY_MS:5000}
     max-attempts: ${APP_REFUND_MAX_ATTEMPTS:5}
   archive:

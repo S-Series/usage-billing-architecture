@@ -53,32 +53,42 @@ public class OverviewController {
 	public record Overview(boolean demoEnabled, QueueStats.Queue queue, Worker worker, Usage usage, List<Invoice> invoices,
 			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations,
 			List<dev.usagebilling.billing.PeriodService.Period> periods, long invoiceCount,
-			List<dev.usagebilling.payment.SettlementService.Settlement> settlements, Gateway gateway) {
+			List<dev.usagebilling.payment.SettlementService.Settlement> settlements, Gateway gateway,
+			List<dev.usagebilling.payment.SettlementService.Account> accounts) {
 	}
 
-	/** 결제 회사. charged와 refunded는 가짜 결제 회사 쪽 장부의 합계이고, 가짜가 아니면 비어 있다. */
-	public record Gateway(String name, boolean failingRefunds, java.math.BigDecimal charged,
-			java.math.BigDecimal refunded, long refundsNeedingAttention) {
+	/**
+	 * 결제 회사. tossKeys는 토스 키가 들어 있는지(MISSING, DUMMY, TEST)만 알려 주고 값은 내보내지 않는다.
+	 * charged와 refunded는 가짜 결제 회사 쪽 장부의 합계이고, 가짜가 아니면 비어 있다.
+	 */
+	public record Gateway(String name, String tossKeys, java.math.BigDecimal minimumAmount, boolean failingRefunds,
+			java.math.BigDecimal charged, java.math.BigDecimal refunded, long refundsNeedingAttention,
+			long paymentsNeedingAttention) {
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
 	private ObjectProvider<dev.usagebilling.payment.SettlementService> settlementService;
 
 	@org.springframework.beans.factory.annotation.Autowired
-	private ObjectProvider<dev.usagebilling.payment.PaymentGateway> paymentGateway;
+	private dev.usagebilling.payment.PaymentGateways gateways;
+
+	@org.springframework.beans.factory.annotation.Value("${app.payment.minimum-amount}")
+	private java.math.BigDecimal minimumAmount;
 
 	private Gateway gateway() {
-		var gateway = paymentGateway.getIfAvailable();
 		var service = settlementService.getIfAvailable();
-		if (gateway == null || service == null) {
+		if (service == null) {
 			return null;
 		}
-		long attention = service.needingAttention().size();
+		var gateway = gateways.active();
+		String keys = gateways.tossKeyState().name();
+		long refunds = service.needingAttention().size();
+		long payments = service.paymentsNeedingAttention().size();
 		if (gateway instanceof dev.usagebilling.payment.FakePaymentGateway fake) {
-			return new Gateway(gateway.name(), fake.isFailingRefunds(), fake.totalCharged(), fake.totalRefunded(),
-					attention);
+			return new Gateway(gateway.name(), keys, minimumAmount, fake.isFailingRefunds(), fake.totalCharged(),
+					fake.totalRefunded(), refunds, payments);
 		}
-		return new Gateway(gateway.name(), false, null, null, attention);
+		return new Gateway(gateway.name(), keys, minimumAmount, false, null, null, refunds, payments);
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired
@@ -143,7 +153,11 @@ public class OverviewController {
 					.findFirst()
 					.map(s -> shown.stream().map(inv -> s.settlement(inv.invoiceId())).toList())
 					.orElse(List.of()),
-				gateway());
+				gateway(),
+				settlementService.stream()
+					.findFirst()
+					.map(s -> shown.stream().map(Invoice::tenantId).distinct().map(s::account).toList())
+					.orElse(List.of()));
 	}
 
 	private Usage usage() {

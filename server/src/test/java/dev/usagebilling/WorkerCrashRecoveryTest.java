@@ -168,6 +168,8 @@ class WorkerCrashRecoveryTest {
 		Map<String, String> env = pb.environment();
 		// 이 시험은 워커만 본다. 원본 보관은 끈다.
 		env.put("APP_ROLE_ARCHIVER", "false");
+		// 저장소의 .env에 토스 테스트 키가 있어도 이 프로그램은 바깥 결제 회사를 쓰지 않는다.
+		env.put("APP_PAYMENT_PROVIDER", "fake");
 		env.put("DB_URL", url + (url.contains("?") ? "&" : "?") + "ApplicationName=" + WORKER_APP_NAME);
 		env.put("DB_USER", postgres.getUsername());
 		env.put("DB_PASSWORD", postgres.getPassword());
