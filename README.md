@@ -1,7 +1,7 @@
 # 사용량 기반 과금 시스템 기획서
 
 - **작성일**: 2026-12-22
-- **문서 상태**: 설계 단계 (구현 시작 전)
+- **문서 상태**: 설계 확정, 구현 진행 중 (첫 구현 목표 달성: 정답표 일곱 줄로 1월 청구액 22원)
 - **구성**: 이 문서만 읽어도 전체 설계를 알 수 있게 썼습니다. 각 절의 근거와 세부는 `docs/` 아래 문서에 있고, 절마다 링크를 달았습니다.
 
 ## 1. 목적과 원칙
@@ -326,3 +326,30 @@ flowchart TD
 | [Qurious_03](docs/Qurious_03.md) | 02, 03 문서를 설계하며 떠올린 의문과 답 |
 | [Qurious_04](docs/Qurious_04.md) | 1~3차 설계를 다시 따져 보며 바꾼 것과 그 이유, 확정 결정의 이유 |
 | [Concepts](docs/Concepts.md) | 새로 배운 개념을 주제별로 다시 찾아볼 수 있게 모은 정리 |
+
+## 10. 실행
+
+서버 코드는 `server/`에 있습니다. Docker가 켜져 있어야 합니다.
+
+첫 구현 목표를 확인하는 테스트는 Kafka와 PostgreSQL을 임시로 띄워 정답표 일곱 줄을 수집 서버에 넣고, 워커와 청구까지 거친 결과를 확인합니다.
+
+```
+cd server
+./gradlew test
+```
+
+직접 띄워 보려면 Kafka와 PostgreSQL을 먼저 올린 뒤 서버를 실행합니다.
+
+```
+docker compose up -d
+cd server
+./gradlew bootRun
+```
+
+| 주소 | 하는 일 |
+| --- | --- |
+| `POST /v1/events` | 사용량 이벤트 접수. 큐가 받았다고 확인하면 202를 돌려줌 |
+| `POST /v1/invoices` | 고객과 청구 월을 받아 청구서를 만듦 |
+| `GET /v1/invoices/{tenant_id}/{period_id}` | 청구서 조회 |
+
+접속 정보는 환경 변수(`DB_URL`, `DB_USER`, `DB_PASSWORD`, `KAFKA_BOOTSTRAP_SERVERS`)로 받습니다. `APP_ROLE_INGEST`, `APP_ROLE_WORKER`, `APP_ROLE_BILLING`을 `false`로 두면 그 역할을 끄고 띄울 수 있어, 수집 서버와 워커를 따로 늘릴 수 있습니다.
