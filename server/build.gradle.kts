@@ -41,4 +41,7 @@ dependencies {
 
 tasks.withType<Test> {
 	useJUnitPlatform()
+	// 장애 복구 시험은 워커를 별도 프로세스로 띄웠다가 강제 종료한다. 그때 쓸 실행 파일.
+	dependsOn(tasks.bootJar)
+	systemProperty("app.jar", tasks.bootJar.get().archiveFile.get().asFile.absolutePath)
 }
