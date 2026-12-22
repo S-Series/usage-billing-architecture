@@ -30,8 +30,37 @@ export type Invoice = {
   lines: InvoiceLine[];
 };
 
+export type ReconDiff = {
+  tenantId: string;
+  model: string;
+  metricType: string;
+  status: string;
+  startedHour: string;
+  periodId: string;
+  archiveAmount: number;
+  dbAmount: number;
+  archiveEvents: number;
+  dbEvents: number;
+};
+
+export type Reconciliation = {
+  runId: number | null;
+  ingestedDate: string;
+  status: "MATCHED" | "MISMATCHED" | "NOT_READY";
+  archiveEvents: number;
+  dbEvents: number;
+  archiveTokens: number;
+  dbTokens: number;
+  diffCount: number;
+  diffs: ReconDiff[];
+  reason: string | null;
+  checkedAt: string;
+};
+
 export type Overview = {
   demoEnabled: boolean;
+  archive: { present: boolean; running: boolean; archived: number; behind: number; sizeBytes: number };
+  reconciliations: Reconciliation[];
   queue: { accepted: number; consumed: number; waiting: number; partitions: Partition[] };
   worker: {
     present: boolean;

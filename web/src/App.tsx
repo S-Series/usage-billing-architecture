@@ -116,12 +116,12 @@ export default function App() {
                     보내기 멈추기
                   </button>
                 )}
-                {data.bulk && (data.bulk.state === "DONE" || data.bulk.state === "TIMED_OUT") && data.queue.waiting === 0 && (
+                {data.bulk?.state !== "SENDING" && data.bulk?.state !== "CATCHING_UP" && data.queue.waiting === 0 && data.archive.behind === 0 && (
                   <button
                     className="warn"
                     disabled={busy}
                     onClick={() => {
-                      if (window.confirm("대량 전송으로 생긴 가상 고객의 기록을 지웁니다. 정답표의 고객과 청구서는 그대로 둡니다. 지울까요?")) {
+                      if (window.confirm("대량 전송으로 생긴 가상 고객의 기록을 집계와 원본 보관소에서 지웁니다. 정답표의 고객과 청구서는 그대로 둡니다. 지울까요?")) {
                         run("대량 전송 기록 지우기", () => post("/v1/demo/bulk/clear"));
                       }
                     }}
@@ -151,6 +151,14 @@ export default function App() {
 
           {data.bulk && <BulkCard bulk={data.bulk} />}
 
+          <ReconCard
+            data={data}
+            busy={busy}
+            onRun={() => run("대사", () => post("/v1/reconciliations"))}
+            onDrift={() => run("집계에 오차 넣기", () => post("/v1/demo/drift"))}
+            onUndo={() => run("오차 되돌리기", () => post("/v1/demo/drift/undo"))}
+          />
+
           <section className="card">
             <h2>사용량 집계</h2>
             <div className="stage-body">
@@ -176,7 +184,7 @@ export default function App() {
           <section className="pending">
             <h2>준비 중 (아직 동작하지 않음)</h2>
             <ul>
-              <li>원본 보관과 대사: 원본과 집계를 대조해 어긋나면 청구서 발행을 막습니다.</li>
+              <li>대사가 어긋났을 때 청구서 발행을 막는 것: 대사 결과는 나오지만 아직 청구와 묶여 있지 않습니다.</li>
               <li>깨진 이벤트 격리: 깨진 이벤트를 따로 빼 두고 뒤의 이벤트를 계속 처리합니다.</li>
               <li>월 마감, 이월, 번복: 마감한 달은 고치지 않고 차감 기록을 덧붙입니다.</li>
               <li>게이트웨이 재시도: 접수 확인을 못 받으면 같은 event_id로 다시 보냅니다.</li>
@@ -194,6 +202,101 @@ function Num(props: { label: string; value: number; highlight?: boolean }) {
       <span className="value">{props.value.toLocaleString("ko-KR")}</span>
       <span className="label">{props.label}</span>
     </div>
+  );
+}
+
+function ReconCard(props: { data: Overview; busy: boolean; onRun: () => void; onDrift: () => void; onUndo: () => void }) {
+  const { data } = props;
+  const notReady = data.queue.waiting > 0 || data.archive.behind > 0;
+  return (
+    <section className="card">
+      <h2>대사 (원본과 집계 비교)</h2>
+      <p className="muted">
+        큐를 지나간 이벤트는 워커와 별도로 원본 보관소에 그대로 쌓입니다. 대사는 도착 날짜별로 원본을 event_id당 한 번씩만 세어 더한 값과
+        워커가 만든 집계를 비교합니다. 토큰 1개라도 다르면 불일치입니다.
+      </p>
+      <div className="buttons">
+        <button disabled={props.busy || notReady} onClick={props.onRun}>
+          대사 실행
+        </button>
+        {data.demoEnabled && (
+          <>
+            <button className="warn" disabled={props.busy} onClick={props.onDrift}>
+              집계에 토큰 1개 몰래 더하기
+            </button>
+            <button disabled={props.busy} onClick={props.onUndo}>
+              몰래 더한 것 되돌리기
+            </button>
+          </>
+        )}
+      </div>
+      {notReady && <p className="muted">워커와 원본 보관소가 큐를 끝까지 읽은 뒤에 대사할 수 있습니다.</p>}
+      {data.reconciliations.length === 0 ? (
+        <p className="muted">아직 대사한 적이 없습니다.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>도착 날짜 (UTC)</th>
+              <th>결과</th>
+              <th className="r">원본 건수</th>
+              <th className="r">집계 건수</th>
+              <th className="r">원본 토큰</th>
+              <th className="r">집계 토큰</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.reconciliations.map((r) => (
+              <tr key={r.ingestedDate}>
+                <td>{r.ingestedDate}</td>
+                <td className={r.status === "MATCHED" ? "ok-text" : "warn-text"}>
+                  {r.status === "MATCHED" ? "일치" : `불일치 ${r.diffCount.toLocaleString("ko-KR")}곳`}
+                </td>
+                <td className="r">{r.archiveEvents.toLocaleString("ko-KR")}</td>
+                <td className="r">{r.dbEvents.toLocaleString("ko-KR")}</td>
+                <td className="r">{r.archiveTokens.toLocaleString("ko-KR")}</td>
+                <td className="r">{r.dbTokens.toLocaleString("ko-KR")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {data.reconciliations
+        .filter((r) => r.status === "MISMATCHED")
+        .slice(0, 1)
+        .map((r) => (
+          <div key={r.ingestedDate}>
+            <h4>어긋난 곳 ({r.ingestedDate}, 앞에서 {r.diffs.length}곳)</h4>
+            <table>
+              <thead>
+                <tr>
+                  <th>고객</th>
+                  <th>요청 시각대</th>
+                  <th>모델 · 항목</th>
+                  <th className="r">원본</th>
+                  <th className="r">집계</th>
+                  <th className="r">차이</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.diffs.map((d, i) => (
+                  <tr key={i}>
+                    <td>{d.tenantId}</td>
+                    <td>{d.startedHour.replace("T", " ").slice(0, 16)}</td>
+                    <td>
+                      {d.model} · {d.metricType === "input_tokens" ? "입력" : "출력"}
+                      {d.status === "failed" ? " (실패)" : ""}
+                    </td>
+                    <td className="r">{d.archiveAmount.toLocaleString("ko-KR")}</td>
+                    <td className="r">{d.dbAmount.toLocaleString("ko-KR")}</td>
+                    <td className="r warn-text">{(d.dbAmount - d.archiveAmount).toLocaleString("ko-KR")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+    </section>
   );
 }
 

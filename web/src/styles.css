@@ -96,3 +96,6 @@ h2 .badge { margin-left: 8px; font-weight: 400; }
 .diagram .tiny { fill: var(--muted); font-size: 10px; }
 .diagram .box .state { font-size: 12px; }
 .progress { display: flex; flex-direction: column; gap: 2px; }
+
+.ok-text { color: var(--ok); font-weight: 600; }
+.warn-text { color: var(--warn); font-weight: 600; }

@@ -43,6 +43,8 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
 
   const unit = dotUnit(Math.max(0, ...rates.into, ...workerRate));
   const flowing = totalIn > 0 || totalOut > 0;
+  // 어긋난 날짜가 있으면 그것을, 없으면 가장 최근 날짜를 보여 준다.
+  const recon = data.reconciliations.find((r) => r.status === "MISMATCHED") ?? data.reconciliations[0];
 
   return (
     <div className="diagram">
@@ -140,11 +142,31 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
           <text x={410} y={686} textAnchor="middle" className="small">요청 시각의 단가를 붙이고 마지막에 한 번 반올림</text>
         </Box>
 
-        {["원본 보관과 대사", "깨진 이벤트 격리", "월 마감 · 이월 · 번복"].map((label, i) => (
+        <Box
+          x={20}
+          y={722}
+          w={240}
+          h={66}
+          title="원본 보관과 대사"
+          state={!data.archive.running ? "멈춤" : data.archive.behind > 0 ? "밀림" : "정상"}
+          tone={!data.archive.running ? "stop" : data.archive.behind > 0 ? "busy" : "ok"}
+        >
+          <text x={34} y={762} className="small">
+            보관 {n(data.archive.archived)}건 · {(data.archive.sizeBytes / 1048576).toFixed(1)} MB
+          </text>
+          <text x={34} y={778} className="small">
+            {recon === undefined
+              ? "대사: 아직 하지 않음"
+              : recon.status === "MATCHED"
+                ? `대사: 일치 (${recon.ingestedDate})`
+                : `대사: 불일치 ${n(recon.diffCount)}곳 (${recon.ingestedDate})`}
+          </text>
+        </Box>
+        {["깨진 이벤트 격리", "월 마감 · 이월 · 번복"].map((label, i) => (
           <g key={label} className="pending-box">
-            <rect x={20 + i * 270} y={732} width={240} height={50} rx={10} />
-            <text x={140 + i * 270} y={753} textAnchor="middle" className="small">{label}</text>
-            <text x={140 + i * 270} y={772} textAnchor="middle" className="small">준비 중</text>
+            <rect x={290 + i * 270} y={732} width={240} height={50} rx={10} />
+            <text x={410 + i * 270} y={753} textAnchor="middle" className="small">{label}</text>
+            <text x={410 + i * 270} y={772} textAnchor="middle" className="small">준비 중</text>
           </g>
         ))}
       </svg>
