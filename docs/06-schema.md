@@ -1,7 +1,7 @@
 # 06. 테이블 구조 (DDL) — 첫 구현 목표용
 
 - **작성일**: 2026-12-22
-- **문서 상태**: Draft v0.1 (첫 구현 목표 범위). 실제 적용 파일은 `server/src/main/resources/db/migration/`
+- **문서 상태**: Draft v0.2 (첫 구현 목표와 그 뒤에 더한 테이블). 실제 적용 파일은 `server/src/main/resources/db/migration/`
 - **선행 문서**: `03-data-model.md` (논리 스키마), `04-decisions.md` (C-23 첫 구현 목표, C-26 ~ C-28), `05-scenario-data.md` 7장 (정답표)
 - **범위**: "정답표 일곱 줄을 넣으면 1월 청구서가 22원으로 나온다"에 필요한 테이블만 다룹니다. 대상 DB는 PostgreSQL입니다.
 
@@ -167,10 +167,28 @@ SELECT sum(u.amount * p.unit_price) AS exact_amount            -- 22.087
    AND u.status = 'succeeded';
 ```
 
-## 4. 첫 목표에서 미루는 테이블
+## 4. 첫 목표 뒤에 더한 것
+
+| 적용 파일 | 내용 |
+| --- | --- |
+| `V2` | `queue_offsets`에 반영 건수와 중복 건수를 더함. 책갈피와 같은 트랜잭션에서 오른다 |
+| `V3` | `reconciliation_runs`, `reconciliation_diffs`: 도착 날짜별 대사 결과와 어긋난 곳 |
+| `V4` | `usage_sharded.billing_period_id`: 청구에 실리는 달. 사용한 달(`period_id`)이 이미 마감됐으면 다음 열린 달이 들어간다. `invoice_lines.usage_period_id`: 이월된 줄을 구분 |
+| `V5` | `payments`(청구서 한 장에 한 건), `billing_adjustments`(번복. `event_id`에 UNIQUE), `refunds`(멱등키에 UNIQUE, 상태 `REQUESTED` `SUCCEEDED` `FAILED` `NEEDS_ATTENTION`), `processed_events.billing_period_id` |
+
+번복과 환불 뒤에도 `usage_sharded`, `invoices`, `invoice_lines`의 행은 바뀌지 않습니다. 고객이 최종으로 내야 맞는 금액은 아래처럼 구합니다.
+
+```sql
+SELECT round(i.exact_amount - coalesce(sum(a.exact_amount), 0)) AS adjusted_total
+  FROM invoices i
+  LEFT JOIN billing_adjustments a USING (invoice_id)
+ WHERE i.invoice_id = :invoice_id
+ GROUP BY i.invoice_id;
+```
+
+## 5. 아직 미루는 테이블
 
 | 테이블 | 붙이는 시점 |
 | --- | --- |
 | `usage_rollup_hourly`, `usage_rollup_daily` | 행이 많아져 조회가 느려지는 단계. 첫 목표는 `usage_sharded`에서 바로 계산 |
-| `billing_adjustments` | 마감 후 이월과 초과 청구 번복을 넣는 단계 |
 | `dead_letter_events` | 깨진 이벤트와 재전송 실패를 넣는 단계 |

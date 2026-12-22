@@ -353,6 +353,10 @@ cd server
 | `GET /v1/periods` | 청구 월의 상태 |
 | `POST /v1/periods/{period_id}/close` | 월 마감. 조건을 통과하면 그 달을 닫고 청구서를 만듦. 걸리면 409와 이유를 돌려줌 |
 | `GET /v1/invoices/{tenant_id}/{period_id}` | 청구서 조회 |
+| `POST /v1/invoices/{tenant_id}/{period_id}/pay` | 결제. 번복이 먼저 있었다면 줄어든 금액만 받음 |
+| `POST /v1/reversals` | 초과 청구 번복. `event_id`와 사유를 받아 차감 기록을 덧붙이고, 더 받은 돈은 바로 환불함 |
+| `GET /v1/refunds/attention` | 자동 재시도를 다 쓰고도 끝나지 않아 사람이 봐야 하는 환불 |
+| `POST /v1/refunds/{refund_id}/retry` | 사람이 확인한 뒤 환불을 다시 시도시킴 |
 
 원본 보관(트랙 B)은 워커와 따로 큐를 읽어 이벤트를 그대로 압축 파일로 쌓습니다. 위치는 `APP_ARCHIVE_DIR`(기본 `data/archive`)이고 1만 건에 약 0.2 MB입니다. 저장하는 곳은 인터페이스(`RawArchive`) 뒤에 있어 Object Storage로 바꿔 끼울 수 있습니다.
 
@@ -364,6 +368,8 @@ cd server
 4. 금액 대사: 원본과 단가표만으로 다시 계산한 금액이 청구 경로의 금액과 같다.
 
 마감된 달에 쓴 사용량이 늦게 도착하면 그 달의 집계와 청구서는 그대로 두고, 다음 열린 달의 청구서에 요청 시각의 단가로 실립니다.
+
+번복해도 집계와 청구서는 바뀌지 않습니다. 번복분을 뺀 금액을 다시 한 번 반올림한 값이 맞는 청구액이고, 받은 돈이 그보다 많으면 차이를 바로 환불합니다. 환불은 먼저 적고, 결제 회사를 부르고, 결과를 적습니다. 결제 회사는 `PaymentGateway` 인터페이스 뒤에 있고, `APP_PAYMENT_PROVIDER=fake`(기본)는 돈이 움직이지 않는 가짜 구현입니다.
 
 ### 화면
 
