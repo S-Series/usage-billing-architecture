@@ -42,6 +42,9 @@ public class Access implements HandlerInterceptor, WebMvcConfigurer {
 	@org.springframework.context.annotation.Lazy
 	private dev.usagebilling.idle.IdleRest idle;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.demo.AutoReset> autoReset;
+
 	private final boolean open;
 	private final AccessTokens tokens;
 	private final byte[] ingestKeyHash;
@@ -85,6 +88,12 @@ public class Access implements HandlerInterceptor, WebMvcConfigurer {
 			Exception ex) {
 		if (request.getAttribute(COUNTED) != null) {
 			idle.requestFinished();
+		}
+		// 데이터를 바꾸는 동작이 성공했으면 자동 초기화의 시간을 다시 센다.
+		String uri = request.getRequestURI();
+		if ("POST".equals(request.getMethod()) && response.getStatus() < 400 && !uri.startsWith("/v1/auth/")
+				&& !uri.equals("/v1/portal/enter") && !uri.equals("/v1/demo/reset")) {
+			autoReset.ifAvailable(dev.usagebilling.demo.AutoReset::touched);
 		}
 	}
 

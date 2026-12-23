@@ -95,5 +95,10 @@ app:
   # 시연용 기능(정답표 넣기, 워커 멈춤과 재개). 시연 환경에서만 켠다.
   demo:
     enabled: ${APP_DEMO_ENABLED:false}
-    # 대량 전송에 쓰는 실제 호출 기록(BurstGPT). 파일이 없으면 만들어 낸 값을 쓴다.
+    # 시연에 쓰는 실제 호출 기록(BurstGPT). 이 파일이 없으면 저장소의 표본(server/demo-data)을 쓴다.
     data-file: ${APP_DEMO_DATA_FILE:../data/burstgpt/BurstGPT_1.csv}
+    # 시연이 끝나고 이만큼(분) 지나면 시연 데이터를 자동으로 초기화한다. 0이면 하지 않는다.
+    auto-reset-minutes: ${APP_AUTO_RESET_MINUTES:0}
+    # 쌓인 양이 이 한도를 넘으면 시간을 기다리지 않고 초기화한다. 0이면 보지 않는다. 자동 초기화가 켜져 있을 때만 본다.
+    auto-reset-max-events: ${APP_AUTO_RESET_MAX_EVENTS:0}
+    auto-reset-max-db-mb: ${APP_AUTO_RESET_MAX_DB_MB:0}

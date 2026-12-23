@@ -206,8 +206,19 @@ public class DemoController {
 	@PostMapping("/v1/demo/operation/start")
 	public ResponseEntity<Map<String, Object>> startOperation() {
 		String refused = live.start();
+		// 돌릴 지난 달이 남아 있지 않으면, 자동 초기화가 켜진 곳에서는 먼저 초기화하고 시작한다.
+		if (refused != null && refused.contains("남아 있지 않습니다") && autoReset.enabled()
+				&& autoReset.resetNow("운영 시나리오를 돌릴 지난 달이 없음")) {
+			refused = live.start();
+		}
 		return refused == null ? ResponseEntity.accepted().body(Map.of("started", true))
 				: ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", refused));
+	}
+
+	/** 자동 초기화가 켜져 있는지, 언제 하는지. */
+	@org.springframework.web.bind.annotation.GetMapping("/v1/demo/auto-reset")
+	public Map<String, Object> autoResetStatus() {
+		return autoReset.status();
 	}
 
 	@PostMapping("/v1/demo/operation/pause")
@@ -269,6 +280,9 @@ public class DemoController {
 
 	@org.springframework.beans.factory.annotation.Autowired
 	private dev.usagebilling.access.Access access;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private AutoReset autoReset;
 
 	public record BulkRequest(int count) {
 	}

@@ -50,6 +50,9 @@ public class IdleRest implements DisposableBean {
 	private final RawArchive archive;
 	private final JdbcClient jdbc;
 	private final DataSource dataSource;
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.demo.AutoReset> autoReset;
+
 	private final AtomicInteger inFlight = new AtomicInteger();
 	private final ScheduledExecutorService timer;
 	private volatile Instant lastUse = Instant.now();
@@ -147,6 +150,10 @@ public class IdleRest implements DisposableBean {
 	private String busy() throws Exception {
 		if (inFlight.get() > 0) {
 			return "처리 중인 요청이 있다";
+		}
+		dev.usagebilling.demo.AutoReset auto = autoReset.getIfAvailable();
+		if (auto != null && auto.holdsRest()) {
+			return "시연 데이터의 자동 초기화를 먼저 한다";
 		}
 		LiveOperation operation = live.getIfAvailable();
 		if (operation != null && operation.isActive()) {

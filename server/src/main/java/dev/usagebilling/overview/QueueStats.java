@@ -76,6 +76,18 @@ public class QueueStats implements DisposableBean {
 		return admin;
 	}
 
+	/** 큐에 쌓인 것을 지금의 끝까지 지운다. 끝 위치는 그대로라서 책갈피와 건수는 달라지지 않는다. */
+	public void trimToEnd() throws Exception {
+		Map<TopicPartition, OffsetSpec> request = new HashMap<>();
+		for (int p = 0; p < props.topicPartitions(); p++) {
+			request.put(new TopicPartition(props.topic(), p), OffsetSpec.latest());
+		}
+		Map<TopicPartition, org.apache.kafka.clients.admin.RecordsToDelete> upTo = new HashMap<>();
+		admin().listOffsets(request).all().get(5, TimeUnit.SECONDS).forEach((tp, end) -> upTo.put(tp,
+				org.apache.kafka.clients.admin.RecordsToDelete.beforeOffset(end.offset())));
+		admin().deleteRecords(upTo).all().get(10, TimeUnit.SECONDS);
+	}
+
 	public synchronized void close() {
 		if (admin != null) {
 			admin.close();

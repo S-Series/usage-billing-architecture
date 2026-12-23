@@ -17,8 +17,8 @@ import dev.usagebilling.worker.WorkerGroup;
  * 시연용 완전 초기화. 사용량, 집계, 청구서, 결제와 환불, 번복, 대사 결과, 원본 보관을 함께 비운다.
  * 단가표와 고객은 남긴다. 한쪽만 비우면 대사가 어긋나므로 반드시 함께 비운다.
  *
- * 큐(Kafka)는 비우지 않는다. 책갈피와 보관 위치가 이미 큐의 끝에 있을 때만 초기화를 받아,
- * 큐에 남은 예전 이벤트가 다시 읽히지 않게 한다. 그 위치를 기준점으로 적어 건수를 0부터 다시 센다.
+ * 책갈피와 보관 위치가 이미 큐의 끝에 있을 때만 초기화를 받아, 큐에 남은 예전 이벤트가 다시 읽히지 않게 한다.
+ * 그 위치를 기준점으로 적어 건수를 0부터 다시 세고, 큐(Kafka)에 쌓인 것은 그 끝까지 지워 자리를 돌려받는다.
  * 결제 회사(토스) 쪽에 남은 기록은 여기서 지울 수 없다.
  */
 @Component
@@ -93,6 +93,13 @@ public class DemoReset {
 			return counted;
 		});
 		long files = archive.clearRaw();
+		// 책갈피와 보관 위치가 모두 큐의 끝에 있으므로, 큐에 남은 예전 이벤트는 다시 읽을 일이 없다. 자리를 돌려받는다.
+		try {
+			queueStats.trimToEnd();
+		}
+		catch (Exception e) {
+			org.slf4j.LoggerFactory.getLogger(DemoReset.class).warn("queue not trimmed: {}", e.toString());
+		}
 		// 방금 지운 event_id를 워커가 "조금 전에 본 것"으로 기억하고 있으면 다시 보낸 것을 중복으로 버린다.
 		workers.ifAvailable(group -> group.workers().forEach(w -> w.forgetRecentEventIds()));
 		bulk.forget();

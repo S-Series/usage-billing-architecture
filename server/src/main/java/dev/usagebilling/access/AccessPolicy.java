@@ -41,7 +41,7 @@ public final class AccessPolicy {
 			// 읽기와 입장
 			e("GET", "/v1/(ping|health)", Need.ANYONE), e("GET", "/v1/overview", Need.ANYONE),
 			e("GET", "/v1/periods", Need.ANYONE), e("GET", "/v1/reconciliations", Need.ANYONE),
-			e("GET", "/v1/auth/me", Need.ANYONE), e("POST", "/v1/auth/operator", Need.ANYONE),
+			e("GET", "/v1/auth/me", Need.ANYONE), e("GET", "/v1/demo/auto-reset", Need.ANYONE), e("POST", "/v1/auth/operator", Need.ANYONE),
 			e("GET", "/v1/portal/tenants", Need.ANYONE), e("POST", "/v1/portal/enter", Need.ANYONE),
 			// 방문자의 시연: 운영 시나리오와 첫 화면의 네 가지
 			e("POST", "/v1/demo/operation/(start|pause|resume|stop)", Need.VISITOR_DEMO),
