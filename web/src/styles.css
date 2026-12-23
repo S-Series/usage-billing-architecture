@@ -716,3 +716,20 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
 }
 @media (min-width: 1280px) { .site-nav.wide .site-nav-inner { max-width: 1640px; } }
 @media (min-width: 900px) { .site-nav.home .site-nav-inner { padding-left: 64px; padding-right: 64px; } }
+
+/* 첫 화면 메뉴 오른쪽: Contact 와 라이브 데모 */
+.nav-cta { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
+.site-nav .nav-cta .nav-contact { font-size: 14px; font-weight: 600; padding: 6px 16px; border-radius: 999px; border: 1px solid #c9ced8; color: var(--text); text-decoration: none; background: none; }
+.site-nav .nav-cta .nav-contact.off { opacity: 0.55; cursor: default; }
+.site-nav .nav-cta .nav-demo { padding: 7px 18px; background: var(--accent); color: #fff; font-weight: 700; }
+.site-nav .nav-cta .nav-demo:hover { background: #0f44e0; color: #fff; }
+.site-nav.home.clear .nav-cta .nav-contact { color: #fff; border-color: rgba(255, 255, 255, 0.45); }
+.site-nav.home.clear .nav-cta .nav-demo { background: #fff; color: #0b0d12; }
+.site-nav.home.clear .nav-cta .nav-demo:hover { background: #e9eeff; color: #0b0d12; }
+@media (max-width: 720px) {
+  .site-nav.home .brand { flex-basis: 100%; margin-right: 0; order: -2; }
+  .site-nav.home .nav-cta { order: -1; position: absolute; right: 18px; top: 9px; }
+  .site-nav.home .site-nav-inner { position: relative; }
+  .site-nav.home .site-nav-inner > a:not(.brand) { padding: 5px 10px; font-size: 13px; }
+  .site-nav .nav-cta .nav-contact, .site-nav .nav-cta .nav-demo { font-size: 13px; padding: 6px 12px; }
+}

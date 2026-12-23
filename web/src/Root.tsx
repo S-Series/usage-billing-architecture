@@ -1,5 +1,6 @@
 import App from "./App";
 import Landing from "./Landing";
+import { CONTACT_HREF } from "./contact";
 import { PortalIndex, PortalPage } from "./Portal";
 import { DocIndex, DocPage } from "./Docs";
 import { useEffect, useState } from "react";
@@ -53,6 +54,22 @@ export default function Root() {
                 {t.title}
               </Link>
             ))}
+          {isHome && (
+            <span className="nav-cta">
+              {CONTACT_HREF ? (
+                <a className="nav-contact" href={CONTACT_HREF} target="_blank" rel="noopener noreferrer">
+                  Contact
+                </a>
+              ) : (
+                <span className="nav-contact off" title="연락처 준비 중" aria-disabled="true">
+                  Contact
+                </span>
+              )}
+              <Link to="/live" className="nav-demo">
+                라이브 데모
+              </Link>
+            </span>
+          )}
         </div>
       </nav>
       {isHome ? (
