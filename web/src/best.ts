@@ -66,6 +66,26 @@ const list: Best[] = [
     ],
   },
   {
+    id: "why-kafka",
+    q: "큐 프로그램은 많은데 왜 Kafka인가?",
+    a: "읽은 뒤에도 이벤트를 남겨 두어, 워커가 죽었다 살아났을 때 다시 읽을 수 있기 때문입니다.",
+    options: [
+      {
+        name: "처리했다고 확인하면 지우는 큐",
+        good: "단순하고 가볍다. 확인 전에 워커가 죽은 메시지는 다시 보내 준다.",
+        lose: "이미 처리한 이벤트는 다시 읽을 수 없다. 책갈피부터 다시 읽기, 기억 되살리기, 원본 보관의 따로 읽기를 할 수 없다.",
+      },
+      {
+        name: "읽어도 보관 기간 동안 남겨 두는 큐 (Kafka)",
+        good: "워커는 DB의 책갈피부터 다시 읽고, 재시작하면 남은 이벤트로 기억을 되살린다. 원본 보관도 같은 이벤트를 따로 읽는다.",
+        chosen: true,
+      },
+    ],
+    price: "운영할 것이 더 많고 무겁습니다.",
+    switchWhen: "다시 읽을 필요가 없고 양이 적으면 처리 후 지우는 단순한 큐가 낫습니다.",
+    sources: [{ doc: "Qurious_04", at: "Q28.", label: "왜 Kafka인가" }],
+  },
+  {
     id: "partition-key",
     q: "왜 큐의 구역을 고객이 아니라 event_id로 나누나?",
     a: "대형 고객 한 곳이 몰려도 한 구역에 쌓이지 않게 하기 위해서입니다.",
@@ -357,7 +377,7 @@ const pick = (ids: string[]): Best[] => ids.map((id) => byId.get(id)!);
 /** 구조도의 단계별 질문 */
 export const bestByStage: Record<string, Best[]> = {
   intake: pick(["queue-buffer"]),
-  queue: pick(["partition-key"]),
+  queue: pick(["why-kafka", "partition-key"]),
   worker: pick(["no-redis", "bookmark-in-db"]),
   db: pick(["dedupe-where", "rdb"]),
   archive: pick(["raw-archive"]),
@@ -369,7 +389,7 @@ export const bestByStage: Record<string, Best[]> = {
 
 /** 주제 페이지별 질문 */
 export const bestByTopic: Record<string, Best[]> = {
-  intake: pick(["queue-buffer", "partition-key"]),
+  intake: pick(["queue-buffer", "why-kafka", "partition-key"]),
   dedupe: pick(["dedupe-where"]),
   failover: pick(["bookmark-in-db"]),
   aggregation: pick(["no-redis", "rdb"]),
@@ -382,6 +402,7 @@ export const bestByTopic: Record<string, Best[]> = {
 /** 첫 페이지에 내놓는, 전체 구조에 대한 질문 */
 export const bestForOverview: Best[] = pick([
   "queue-buffer",
+  "why-kafka",
   "partition-key",
   "no-redis",
   "bookmark-in-db",
