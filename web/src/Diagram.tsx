@@ -565,7 +565,7 @@ function Edge(props: {
   moved?: boolean;
 }) {
   const dots = props.rate > 0 ? Math.min(4, Math.max(1, Math.round(props.rate / props.unit))) : 0;
-  const width = props.rate > 0 && props.max > 0 ? 1.5 + 3.5 * (props.rate / props.max) : 1.5;
+  const width = props.rate > 0 && props.max > 0 ? 1.5 + 3.5 * (props.rate / Math.max(props.max, 100)) : 1.5;
   const vars = {
     "--x1": `${props.x1}px`,
     "--y1": `${props.y1}px`,
