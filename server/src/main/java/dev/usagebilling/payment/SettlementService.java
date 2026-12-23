@@ -136,6 +136,15 @@ public class SettlementService implements DisposableBean {
 
 	// ---------- 받을 돈 ----------
 
+	/** 주문이 어느 고객의 것인지. 없는 주문이면 null. */
+	public String ownerOfOrder(String orderId) {
+		return jdbc.sql("SELECT tenant_id FROM payments WHERE order_id = :o")
+			.param("o", orderId)
+			.query(String.class)
+			.optional()
+			.orElse(null);
+	}
+
 	public Account account(String tenantId) {
 		List<Long> unpaid = jdbc.sql("""
 				SELECT i.invoice_id FROM invoices i

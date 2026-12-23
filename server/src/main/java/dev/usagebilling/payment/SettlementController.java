@@ -49,13 +49,16 @@ public class SettlementController {
 
 	/** 결제 확정. 결제창에서 돌아온 결제 번호, 주문 번호, 금액을 받아 금액을 대조한 뒤 결제 회사에 확정을 요청한다. */
 	@PostMapping("/v1/payments/confirm")
-	public SettlementService.Account confirm(@RequestBody ConfirmRequest request) {
+	public SettlementService.Account confirm(@RequestBody ConfirmRequest request,
+			jakarta.servlet.http.HttpServletRequest http) {
+		requireOwnOrder(http, request.orderId());
 		return settlements.confirm(request.orderId(), request.paymentKey(), request.amount());
 	}
 
 	/** 고객이 결제창에서 승인하지 않았을 때 화면이 알린다. */
 	@PostMapping("/v1/payments/fail")
-	public Map<String, Object> fail(@RequestBody FailRequest request) {
+	public Map<String, Object> fail(@RequestBody FailRequest request, jakarta.servlet.http.HttpServletRequest http) {
+		requireOwnOrder(http, request.orderId());
 		String reason = (request.code() == null ? "" : request.code() + " ")
 				+ (request.message() == null ? "" : request.message());
 		settlements.fail(request.orderId(), reason.trim());
@@ -94,6 +97,26 @@ public class SettlementController {
 	public Map<String, Object> retry(@PathVariable long refundId) {
 		settlements.retryByOperator(refundId);
 		return Map.of("refundId", refundId);
+	}
+
+	/** 체험 고객은 자기 주문만 확정하거나 실패로 알릴 수 있다. 운영자는 모든 주문을 다룬다. */
+	private void requireOwnOrder(jakarta.servlet.http.HttpServletRequest http, String orderId) {
+		if (dev.usagebilling.access.Access.roleOf(http) == dev.usagebilling.access.Role.OPERATOR) {
+			return;
+		}
+		String owner = settlements.ownerOfOrder(orderId);
+		if (owner == null || !owner.equals(dev.usagebilling.access.Access.tenantOf(http))) {
+			throw new NotYourOrder();
+		}
+	}
+
+	static class NotYourOrder extends RuntimeException {
+	}
+
+	@ExceptionHandler(NotYourOrder.class)
+	public ResponseEntity<Map<String, String>> notYourOrder(NotYourOrder e) {
+		return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+			.body(Map.of("error", "다른 고객의 주문입니다"));
 	}
 
 	@ExceptionHandler(SettlementService.Rejected.class)

@@ -267,14 +267,25 @@ public class DemoController {
 	@org.springframework.beans.factory.annotation.Autowired
 	private dev.usagebilling.payment.PaymentGateways gateways;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private dev.usagebilling.access.Access access;
+
 	public record BulkRequest(int count) {
 	}
 
 	/** 가상 고객의 이벤트를 한꺼번에 보낸다. 바로 돌아오고, 진행 상황은 /v1/overview 의 bulk 에 나온다. */
 	@PostMapping("/v1/demo/bulk")
-	public ResponseEntity<Map<String, Object>> bulk(@RequestBody BulkRequest request) {
+	public ResponseEntity<Map<String, Object>> bulk(@RequestBody BulkRequest request,
+			jakarta.servlet.http.HttpServletRequest http) {
 		if (request.count() < 1 || request.count() > BulkSender.MAX_COUNT) {
 			return ResponseEntity.badRequest().body(Map.of("error", "count must be 1 ~ " + BulkSender.MAX_COUNT));
+		}
+		// 방문자는 한 번에 보낼 수 있는 건수와 일정 시간에 보낼 수 있는 양이 묶여 있다.
+		if (dev.usagebilling.access.Access.roleOf(http) != dev.usagebilling.access.Role.OPERATOR) {
+			String refused = access.visitors().trySpendBulk(request.count());
+			if (refused != null) {
+				return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", refused));
+			}
 		}
 		if (live.isActive()) {
 			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "운영 시나리오가 끝난 뒤에 보낼 수 있습니다"));
