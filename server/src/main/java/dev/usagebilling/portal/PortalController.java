@@ -45,7 +45,17 @@ public class PortalController {
 	public record Day(String date, long inputTokens, long outputTokens, BigDecimal estimated) {
 	}
 
-	public record InvoiceView(InvoiceService.Invoice invoice, SettlementService.Settlement settlement) {
+	/**
+	 * 청구서를 날짜별로 나눠 본 한 줄. 발행한 청구서의 기록은 그대로 두고, 같은 사용량 집계를 더 잘게 읽은 것이다.
+	 * amount는 반올림하지 않은 값이라, 한 청구서의 줄을 모두 더하면 청구서의 반올림 전 금액과 같다.
+	 * usagePeriodId가 청구서의 달과 다르면 앞선 달에 쓰고 마감 뒤에 도착해 넘어온 사용량이다.
+	 */
+	public record Detail(String date, String usagePeriodId, String model, String metricType, long quantity,
+			BigDecimal unitPrice, BigDecimal amount) {
+	}
+
+	public record InvoiceView(InvoiceService.Invoice invoice, SettlementService.Settlement settlement,
+			List<Detail> details) {
 	}
 
 	public record Portal(String tenantId, String name, List<OpenMonth> openMonths, List<InvoiceView> invoices,
@@ -97,10 +107,33 @@ public class PortalController {
 		List<InvoiceView> views = new ArrayList<>();
 		for (String periodId : periodIds) {
 			invoices.find(tenantId, periodId)
-				.ifPresent(inv -> views.add(new InvoiceView(inv, settlements.settlement(inv.invoiceId()))));
+				.ifPresent(inv -> views.add(new InvoiceView(inv, settlements.settlement(inv.invoiceId()),
+						details(tenantId, periodId))));
 		}
 		SettlementService.Account account = settlements.account(tenantId);
 		return ResponseEntity.ok(new Portal(tenantId, name, openMonths(tenantId), views, account));
+	}
+
+	private List<Detail> details(String tenantId, String periodId) {
+		return jdbc.sql("""
+				SELECT to_char(u.started_hour AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, u.period_id,
+				       u.model, u.metric_type, p.unit_price,
+				       sum(u.amount) AS quantity, sum(u.amount) * p.unit_price AS amount
+				  FROM usage_sharded u
+				  JOIN price_versions p
+				    ON p.model = u.model AND p.metric_type = u.metric_type
+				   AND u.started_hour >= p.effective_from
+				   AND (p.effective_to IS NULL OR u.started_hour < p.effective_to)
+				 WHERE u.tenant_id = :t AND u.billing_period_id = :p AND u.status = 'succeeded' AND u.amount > 0
+				 GROUP BY 1, u.period_id, u.model, u.metric_type, p.price_version_id, p.unit_price
+				 ORDER BY 1, u.model, u.metric_type
+				""")
+			.param("t", tenantId)
+			.param("p", periodId)
+			.query((rs, n) -> new Detail(rs.getString("day"), rs.getString("period_id"), rs.getString("model"),
+					rs.getString("metric_type"), rs.getLong("quantity"), rs.getBigDecimal("unit_price"),
+					rs.getBigDecimal("amount")))
+			.list();
 	}
 
 	/** 아직 마감하지 않은 달에 청구될 이 고객의 사용량. 청구서와 같은 방법으로 단가를 찾는다 (시작 시각의 단가). */

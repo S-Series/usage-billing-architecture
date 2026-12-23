@@ -17,9 +17,19 @@ type PortalData = {
   tenantId: string;
   name: string;
   openMonths: OpenMonth[];
-  invoices: { invoice: Invoice; settlement: Settlement }[];
+  invoices: { invoice: Invoice; settlement: Settlement; details: Detail[] }[];
   account: Account;
 };
+type Detail = {
+  date: string;
+  usagePeriodId: string;
+  model: string;
+  metricType: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+};
+const FIRST_ROWS = 12;
 type TenantRow = { tenantId: string; name: string; invoices: number };
 
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
@@ -84,6 +94,8 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
+  const [model, setModel] = useState<string | null>(null);
+  const [allRows, setAllRows] = useState(false);
   const [openUsage, setOpenUsage] = useState<string | null>(null);
 
   const refresh = useCallback(
@@ -280,12 +292,24 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
       <section className="card">
         <h2>청구서</h2>
         {data.invoices.length === 0 && <p className="muted">아직 발행된 청구서가 없습니다.</p>}
-        {data.invoices.map(({ invoice, settlement: s }) => {
+        {data.invoices.map(({ invoice, settlement: s, details }) => {
+          const models = [...new Set(details.map((d) => d.model))].sort();
+          const picked = model && models.includes(model) ? model : null;
+          const rows = picked ? details.filter((d) => d.model === picked) : details;
+          const shown = allRows ? rows : rows.slice(0, FIRST_ROWS);
+          // 줄마다 반올림하지 않고, 반올림 전 값을 그대로 더한다.
+          const subtotal = rows.reduce((sum, d) => sum + d.amount, 0);
+          const carried = rows.some((d) => d.usagePeriodId !== invoice.periodId);
           const paid = s.payment?.status === "PAID";
           const isOpen = opened === invoice.invoiceId;
           return (
             <div key={invoice.invoiceId} className="portal-invoice">
-              <button className="portal-invoice-row" onClick={() => setOpened(isOpen ? null : invoice.invoiceId)}>
+              <button className="portal-invoice-row" onClick={() => {
+                  setOpened(isOpen ? null : invoice.invoiceId);
+                  setModel(null);
+                  setAllRows(false);
+                }}
+              >
                 <strong>{month(invoice.periodId)}</strong>
                 <span className={paid ? "state paid" : "state"}>{paid ? "결제 완료" : s.adjustedTotal > 0 ? "결제 전" : "낼 금액 없음"}</span>
                 {s.refunded > 0 && <span className="state refund">환불 {won(s.refunded)}</span>}
@@ -294,10 +318,20 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
               </button>
               {isOpen && (
                 <div className="portal-invoice-body">
+                  <div className="portal-cats">
+                    <button className={picked === null ? "on" : undefined} onClick={() => { setModel(null); setAllRows(false); }}>
+                      ALL
+                    </button>
+                    {models.map((m) => (
+                      <button key={m} className={picked === m ? "on" : undefined} onClick={() => { setModel(m); setAllRows(false); }}>
+                        {m}
+                      </button>
+                    ))}
+                  </div>
                   <table>
                     <thead>
                       <tr>
-                        <th>쓴 달</th>
+                        <th>쓴 날 (UTC)</th>
                         <th>모델</th>
                         <th>항목</th>
                         <th className="r">사용량</th>
@@ -306,18 +340,34 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                       </tr>
                     </thead>
                     <tbody>
-                      {invoice.lines.map((l) => (
-                        <tr key={`${l.usagePeriodId}-${l.model}-${l.metricType}-${l.unitPrice}`}>
-                          <td>{l.usagePeriodId}</td>
-                          <td>{l.model}</td>
-                          <td>{METRIC[l.metricType] ?? l.metricType}</td>
-                          <td className="r">{n(l.quantity)}</td>
-                          <td className="r">{l.unitPrice}원</td>
-                          <td className="r">{l.amount.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원</td>
+                      {shown.map((d) => (
+                        <tr key={`${d.date}-${d.usagePeriodId}-${d.model}-${d.metricType}-${d.unitPrice}`}>
+                          <td>
+                            {d.date}
+                            {d.usagePeriodId !== invoice.periodId && <span className="portal-carried">지난달에서 넘어옴</span>}
+                          </td>
+                          <td>{d.model}</td>
+                          <td>{METRIC[d.metricType] ?? d.metricType}</td>
+                          <td className="r">{n(d.quantity)}</td>
+                          <td className="r">{d.unitPrice}원</td>
+                          <td className="r">{d.amount.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}원</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  {rows.length > FIRST_ROWS && (
+                    <button className="portal-more" onClick={() => setAllRows(!allRows)}>
+                      {allRows ? "접기" : `나머지 ${n(rows.length - FIRST_ROWS)}줄 더 보기`}
+                    </button>
+                  )}
+                  <p className="portal-subtotal">
+                    <span>{picked ? `${picked} 소계` : "전체 합계"} · {n(rows.length)}줄 · 반올림 전</span>
+                    <strong>{subtotal.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}원</strong>
+                  </p>
+                  {carried && (
+                    <p className="portal-caveat">"지난달에서 넘어옴"은 앞선 달에 썼지만 그 달 마감 뒤에 도착해 이 청구서에 실린 사용량입니다.</p>
+                  )}
+                  <p className="portal-sub">청구서 총액</p>
                   <dl className="portal-sums">
                     <div>
                       <dt>청구한 금액</dt>

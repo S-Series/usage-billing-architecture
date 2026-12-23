@@ -769,3 +769,14 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
   .portal-split > .portal-top { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; position: sticky; top: 76px; }
 }
 @media (max-width: 720px) { main:not(.landing) .demo button.worker small { display: none; } .demo-workers { max-width: 100%; } }
+
+/* 고객 화면: 청구서 내역의 모델 고르기 */
+.portal-cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 12px; }
+main:not(.landing) .portal-cats button { height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600; background: #fff; color: #4a5263; border: 1px solid #d5dae2; }
+main:not(.landing) .portal-cats button.on { background: #16181d; color: #fff; border-color: #16181d; }
+.portal-carried { margin-left: 8px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #fff3dc; color: #8a5a00; white-space: nowrap; }
+main:not(.landing) button.portal-more { margin-top: 10px; height: 34px; padding: 0 16px; font-size: 13px; background: #fff; color: var(--text); border: 1px solid #d5dae2; }
+.portal-subtotal { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: #f5f6f8; font-size: 13.5px; color: var(--muted); }
+.portal-subtotal strong { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
+.portal-invoice-body p.portal-sub { margin: 20px 0 0; text-align: right; }
+.portal-invoice-body .portal-sums { margin-top: 4px; }
