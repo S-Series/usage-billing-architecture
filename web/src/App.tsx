@@ -5,6 +5,7 @@ import { getOverview, post, type BulkStatus, type Checkout, type Invoice, type O
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
 import OperationCard from "./Operation";
+import DemoControls from "./DemoControls";
 
 const TENANT = "tenant_A";
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
@@ -101,92 +102,7 @@ export default function App() {
 
       {data && (
         <>
-          <section className="controls">
-            <h2>시연 조작</h2>
-            {data.demoEnabled ? (
-              <div className="buttons">
-                <button disabled={busy} onClick={() => run("정답표 7건 넣기", () => post("/v1/demo/answer-table"))}>
-                  정답표 7건 넣기
-                </button>
-                {data.worker.present &&
-                  (data.worker.running ? (
-                    <button disabled={busy} className="warn" onClick={() => run("워커 멈춤", () => post("/v1/demo/worker/stop"))}>
-                      워커 모두 멈추기
-                    </button>
-                  ) : (
-                    <button disabled={busy} onClick={() => run("워커 재개", () => post("/v1/demo/worker/start"))}>
-                      워커 모두 다시 켜기
-                    </button>
-                  ))}
-                {data.worker.workers.length > 1 &&
-                  data.worker.workers.map((w, i) =>
-                    w.running ? (
-                      <button key={w.name} disabled={busy} className="warn" onClick={() => run(`워커 ${i + 1} 강제 종료`, () => post(`/v1/demo/worker/${i + 1}/kill`))}>
-                        워커 {i + 1} 죽이기
-                      </button>
-                    ) : (
-                      <button key={w.name} disabled={busy} onClick={() => run(`워커 ${i + 1} 되살리기`, () => post(`/v1/demo/worker/${i + 1}/start`))}>
-                        워커 {i + 1} 되살리기
-                      </button>
-                    ),
-                  )}
-                {[1000, 10000, 100000, 1000000].map((count) => (
-                  <button
-                    key={count}
-                    disabled={busy || data.bulk?.state === "SENDING" || data.bulk?.state === "CATCHING_UP"}
-                    onClick={() => run(`${count.toLocaleString("ko-KR")}건 보내기 시작`, () => post("/v1/demo/bulk", { count }))}
-                  >
-                    {count.toLocaleString("ko-KR")}건 보내기
-                  </button>
-                ))}
-                {data.bulk?.state === "SENDING" && (
-                  <button className="warn" disabled={busy} onClick={() => run("대량 전송 멈춤", () => post("/v1/demo/bulk/stop"))}>
-                    보내기 멈추기
-                  </button>
-                )}
-                {data.bulk?.state !== "SENDING" && data.bulk?.state !== "CATCHING_UP" && data.queue.waiting === 0 && data.archive.behind === 0 && (
-                  <button
-                    className="warn"
-                    disabled={busy}
-                    onClick={() => {
-                      if (window.confirm("대량 전송으로 생긴 가상 고객의 기록을 집계와 원본 보관소에서 지웁니다. 정답표의 고객과 청구서는 그대로 둡니다. 지울까요?")) {
-                        run("대량 전송 기록 지우기", () => post("/v1/demo/bulk/clear"));
-                      }
-                    }}
-                  >
-                    대량 전송 기록 지우기
-                  </button>
-                )}
-                <button disabled={busy} onClick={() => run("늦은 사용량 보내기", () => post("/v1/demo/late-event"))}>
-                  1월에 쓴 늦은 사용량 1건 보내기
-                </button>
-                <button
-                  className="warn"
-                  disabled={busy || data.bulk?.state === "SENDING" || data.bulk?.state === "CATCHING_UP"}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "시연 데이터를 모두 지우고 처음 상태로 돌립니다.\n\n지워지는 것: 사용량과 집계, 청구서, 마감 기록, 결제와 환불 기록, 번복 기록, 대사 결과, 원본 보관소\n남는 것: 단가표와 고객\n\n되돌릴 수 없습니다. 결제 회사(토스) 쪽에 남은 결제와 취소 기록은 지워지지 않습니다. 지울까요?",
-                      )
-                    ) {
-                      run("완전 초기화", () => post("/v1/demo/reset"));
-                    }
-                  }}
-                >
-                  완전 초기화
-                </button>
-              </div>
-            ) : (
-              <p className="muted">시연 조작은 서버를 APP_DEMO_ENABLED=true 로 띄웠을 때만 켜집니다.</p>
-            )}
-            {data.demoEnabled && (
-              <p className="muted">
-                완전 초기화는 시연 데이터를 모두 지우고 단가표와 고객만 남깁니다. 큐에 기다리는 건이 있거나 대량 전송 중이면 받지
-                않습니다. 결제 회사(토스) 쪽에 남은 결제와 취소 기록은 지워지지 않습니다.
-              </p>
-            )}
-            {notice && <p className="notice">{notice}</p>}
-          </section>
+          <DemoControls data={data} busy={busy} notice={notice} run={run} />
 
           {data.demoEnabled && <OperationCard data={data} busy={busy} run={(label, path) => run(label, () => post(path))} />}
 
@@ -684,7 +600,7 @@ function PaymentCard(props: {
   };
 
   return (
-    <section className="card">
+    <section className="card" id="pay">
       <h2>
         결제 <span className="badge">결제 회사: {gatewayLabel(g)}</span>
       </h2>
@@ -825,7 +741,7 @@ function ReversalCard(props: {
   const [reason, setReason] = useState("같은 호출이 두 번 청구됨");
   const g = data.gateway;
   return (
-    <section className="card">
+    <section className="card" id="reversal">
       <h2>
         번복과 환불 {g && <span className="badge">결제 회사: {gatewayLabel(g)}</span>}
       </h2>
