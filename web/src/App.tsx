@@ -261,16 +261,6 @@ function ReconCard(props: { data: Overview; busy: boolean; onRun: () => void; on
         <button disabled={props.busy || notReady} onClick={props.onRun}>
           대사 실행
         </button>
-        {data.demoEnabled && (
-          <>
-            <button className="warn" disabled={props.busy} onClick={props.onDrift}>
-              집계에 토큰 1개 몰래 더하기
-            </button>
-            <button disabled={props.busy} onClick={props.onUndo}>
-              몰래 더한 것 되돌리기
-            </button>
-          </>
-        )}
       </div>
       {notReady && <p className="muted">워커와 원본 보관소가 큐를 끝까지 읽은 뒤에 대사할 수 있습니다.</p>}
       {data.reconciliations.length === 0 ? (
@@ -662,9 +652,6 @@ function PaymentCard(props: {
       )}
       {data.demoEnabled && (
         <div className="buttons" style={{ marginTop: 8 }}>
-          <button disabled={busy} onClick={() => run("고객 B 이벤트 보내기", () => post("/v1/demo/tenant-b"))}>
-            두 번째 고객(tenant_B) 이벤트 5건 보내기
-          </button>
           {g.name === "fake" && (
             <button
               className="warn"
@@ -762,9 +749,6 @@ function ReversalCard(props: {
       </div>
       {data.demoEnabled && g?.name === "fake" && (
         <div className="buttons" style={{ marginTop: 8 }}>
-          <button className="warn" disabled={busy} onClick={() => run("이중 청구 보내기", () => post("/v1/demo/double-charge"))}>
-            4번 호출을 다른 event_id로 한 번 더 보내기
-          </button>
           <button
             className="warn"
             disabled={busy}
