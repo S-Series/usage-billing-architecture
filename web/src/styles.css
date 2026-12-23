@@ -448,3 +448,5 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .p-msg.good rect { fill: #17a79a; }
 .p-msg.lost rect { fill: #a7b0c0; }
 .p-eq { font-size: 20px; font-weight: 800; fill: #159a5b; }
+.doc-diagram { margin: 12px 0; text-align: center; overflow-x: auto; }
+.doc-diagram svg { max-width: 100%; height: auto; }

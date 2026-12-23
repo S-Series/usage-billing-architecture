@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "./router";
 
 /**
@@ -92,6 +92,27 @@ export function DocPage({ name, at }: { name: string; at?: string }) {
   );
 }
 
+/** 문서의 Mermaid 도식. 라이브러리는 문서를 열 때만 불러온다. */
+function Mermaid({ id, source }: { id: string; source: string }) {
+  const [svg, setSvg] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    import("mermaid")
+      .then(async ({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict" });
+        const result = await mermaid.render(id, source);
+        if (alive) setSvg(result.svg);
+      })
+      .catch(() => alive && setFailed(true));
+    return () => {
+      alive = false;
+    };
+  }, [id, source]);
+  if (svg) return <div className="doc-diagram" dangerouslySetInnerHTML={{ __html: svg }} />;
+  return failed ? <pre>{source}</pre> : <p className="muted">도식을 그리는 중입니다.</p>;
+}
+
 // ---------------------------------------------------------------- 마크다운을 화면으로
 
 /** 문서 사이의 링크와 그림 주소를 화면의 주소로 바꾼다. */
@@ -180,10 +201,7 @@ function renderBlocks(text: string, name: string): ReactNode[] {
       i++;
       out.push(
         fence[1] === "mermaid" ? (
-          <details key={key()} className="doc-mermaid">
-            <summary>도식 (Mermaid 원문)</summary>
-            <pre>{body.join("\n")}</pre>
-          </details>
+          <Mermaid key={key()} id={`mm-${name.replace(/\W/g, "")}-${out.length}`} source={body.join("\n")} />
         ) : (
           <pre key={key()}>{body.join("\n")}</pre>
         ),
