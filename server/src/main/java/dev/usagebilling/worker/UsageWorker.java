@@ -179,6 +179,8 @@ public class UsageWorker {
 						recent.put(tp, new RecentEventIds(props.worker().dedupeMemorySeconds() * 1000));
 						log.info("assigned {} from offset {}", tp, offset);
 					}
+					// 새로 맡은 구역의 기억은 비어 있다. 큐에 남은 이벤트를 다시 읽어 되살린다 (C-08).
+					restoreMemory(partitions);
 					publishAssigned();
 				}
 			});
@@ -226,6 +228,78 @@ public class UsageWorker {
 			catch (Exception e) {
 				log.warn("closing consumer of {} failed: {}", name, e.toString());
 			}
+		}
+	}
+
+	/** 기억을 되살리며 다시 읽은 event_id의 수. 이 워커가 시작한 뒤의 합계. */
+	public long restoredEventIds() {
+		return restoredEventIds;
+	}
+
+	private volatile long restoredEventIds;
+
+	/**
+	 * 구역의 최근 event_id 기억을 큐에서 되살린다 (C-08).
+	 * 책갈피 앞은 모두 저장이 끝난 이벤트다. 그 가운데 기억하는 시간(1분) 안에 큐에 들어온 것만 다시 읽어 event_id를 기억한다.
+	 * 집계는 건드리지 않는다. 구역을 읽는 소비자와 따로 둔 소비자로 읽어, 읽는 위치가 섞이지 않게 한다.
+	 * 되살리지 못해도 틀리지는 않는다. 그동안의 재전송은 DB의 event_id 기록이 막는다.
+	 */
+	private void restoreMemory(Collection<TopicPartition> partitions) {
+		long now = System.currentTimeMillis();
+		long ttl = props.worker().dedupeMemorySeconds() * 1000;
+		Map<TopicPartition, Long> from = new HashMap<>();
+		Map<TopicPartition, Long> until = new HashMap<>();
+		try (Consumer<String, String> reader = consumerFactory.createConsumer(props.worker().groupId() + "-memory",
+				name)) {
+			Map<TopicPartition, Long> since = new HashMap<>();
+			for (TopicPartition tp : partitions) {
+				Pending p = pending.get(tp);
+				if (p != null && p.expectedOffset > 0) {
+					since.put(tp, now - ttl);
+					until.put(tp, p.expectedOffset);
+				}
+			}
+			if (since.isEmpty()) {
+				return;
+			}
+			reader.offsetsForTimes(since).forEach((tp, found) -> {
+				// found가 없으면 그 시간 안에 들어온 이벤트가 없다.
+				long start = found == null ? until.get(tp) : found.offset();
+				start = Math.max(start, writer.baselineOffset(tp.topic(), tp.partition()));
+				if (start < until.get(tp)) {
+					from.put(tp, start);
+				}
+			});
+			if (from.isEmpty()) {
+				return;
+			}
+			reader.assign(from.keySet());
+			from.forEach(reader::seek);
+			long restored = 0;
+			long deadline = now + 10_000;
+			while (!from.isEmpty() && System.currentTimeMillis() < deadline) {
+				ConsumerRecords<String, String> records = reader.poll(Duration.ofMillis(200));
+				for (TopicPartition tp : records.partitions()) {
+					RecentEventIds memory = recent.get(tp);
+					for (ConsumerRecord<String, String> r : records.records(tp)) {
+						if (r.offset() >= until.get(tp)) {
+							break;
+						}
+						// 큐의 키가 event_id다. 큐에 들어온 시각부터 1분을 센다.
+						if (r.key() != null && now - r.timestamp() < ttl) {
+							memory.remember(r.key(), Math.min(r.timestamp(), now));
+							restored++;
+						}
+					}
+				}
+				from.keySet().removeIf(tp -> reader.position(tp) >= until.get(tp));
+				reader.assign(from.keySet());
+			}
+			restoredEventIds += restored;
+			log.info("{} restored {} recent event ids for {}", name, restored, partitions);
+		}
+		catch (Exception e) {
+			log.warn("{} could not restore recent event ids for {}: {}", name, partitions, e.toString());
 		}
 	}
 
@@ -288,6 +362,8 @@ public class UsageWorker {
 			c.seek(tp, current);
 			recent.get(tp).clear();
 			p.resetTo(current);
+			// 그 사이 다른 워커가 저장한 구간은 내 기억에 없다. 큐에서 다시 읽어 채운다.
+			restoreMemory(List.of(tp));
 		}
 	}
 }

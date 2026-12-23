@@ -58,6 +58,16 @@ public class BatchWriter {
 			.single();
 	}
 
+	/** 시연용 초기화가 적어 둔 기준점. 이 위치 앞의 이벤트는 지워진 기록이라 기억을 되살릴 때 읽지 않는다. 평소에는 0. */
+	public long baselineOffset(String topic, int partition) {
+		return jdbc.sql("SELECT baseline_offset FROM queue_offsets WHERE topic = :topic AND partition_no = :partition")
+			.param("topic", topic)
+			.param("partition", partition)
+			.query(Long.class)
+			.optional()
+			.orElse(0L);
+	}
+
 	/**
 	 * @param expectedOffset 이 워커가 읽기 시작한 위치. DB의 책갈피와 같아야 저장된다.
 	 * @param nextOffset 저장이 끝난 뒤의 책갈피
