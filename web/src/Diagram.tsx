@@ -171,7 +171,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
         <Box x={260} y={12} w={300} h={80} title="수집 서버" state={totalIn > 0 ? "접수 중" : "정상"} tone="ok" onPick={pick("intake")} picked={selected === "intake"}>
           <text x={410} y={66} textAnchor="middle" className="big">{n(data.queue.accepted)}</text>
           <text x={410} y={82} textAnchor="middle" className="small">
-            큐에 접수된 건수{totalIn > 0 ? ` · 초당 ${n(totalIn)}건` : ""}
+            큐에 접수 · 누적{totalIn > 0 ? ` · 초당 ${n(totalIn)}건` : ""}
           </text>
         </Box>
 
@@ -262,7 +262,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
           onPick={pick("archive")}
           picked={selected === "archive"}
         >
-          <text x={678} y={388} className="small">{n(data.archive.archived)}건 보관</text>
+          <text x={678} y={388} className="small">{n(data.archive.archived)}건 읽음 · 누적</text>
           <text x={678} y={404} className="small">
             {data.archive.behind > 0 ? `${short(data.archive.behind)}건 남음` : "끝까지 읽음"}
           </text>
@@ -271,9 +271,9 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
         <Box x={20} y={470} w={620} h={122} title="PostgreSQL · 한 트랜잭션으로 함께 저장" state="정상" tone="ok" onPick={pick("db")} picked={selected === "db"}>
           {[
             { label: "책갈피 (구역마다)", value: `${n(data.queue.consumed)}번째`, cls: "" },
-            { label: "event_id 기록", value: `${n(data.worker.distinctEvents)}건`, cls: "" },
+            { label: "처음 보고 반영 · 누적", value: `${n(data.worker.distinctEvents)}건`, cls: "" },
             {
-              label: dupJustNow > 0 ? `중복을 막음 · 방금 +${n(dupJustNow)}` : "중복으로 걸러짐",
+              label: dupJustNow > 0 ? `중복을 막음 · 방금 +${n(dupJustNow)}` : "중복으로 걸러짐 · 누적",
               value: `${n(data.worker.duplicatesDropped)}건`,
               cls: dupJustNow > 0 ? "blocked" : "",
             },
@@ -462,7 +462,7 @@ function detailRows(stage: Stage, data: Overview, rates: Rates, waitings: number
   switch (stage) {
     case "intake":
       return [
-        ["큐에 접수된 건수", `${n(data.queue.accepted)}건`],
+        ["큐에 접수된 건수 (큐를 만들거나 초기화한 뒤 누적)", `${n(data.queue.accepted)}건`],
         ["지금 들어오는 속도", `초당 ${n(sum(rates.into))}건`],
       ];
     case "queue":
@@ -483,8 +483,8 @@ function detailRows(stage: Stage, data: Overview, rates: Rates, waitings: number
     case "db":
       return [
         ["읽고 지나간 건수 (책갈피의 합)", `${n(data.queue.consumed)}건`],
-        ["반영된 건수 (event_id 기록)", `${n(data.worker.distinctEvents)}건`],
-        ["중복으로 걸러진 건수", `${n(data.worker.duplicatesDropped)}건`],
+        ["처음 보고 반영한 건수 (누적. 뒤에 지운 기록도 포함)", `${n(data.worker.distinctEvents)}건`],
+        ["중복으로 걸러진 건수 (누적)", `${n(data.worker.duplicatesDropped)}건`],
         ["청구 대상 토큰", `${n(data.usage.billableTokens)} 토큰`],
         ["실패한 호출의 토큰 (청구하지 않음)", `${n(data.usage.failedTokens)} 토큰`],
         ["집계 행 수", `${n(data.usage.rowCount)}행`],
