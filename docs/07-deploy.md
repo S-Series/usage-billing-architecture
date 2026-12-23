@@ -16,11 +16,11 @@ flowchart TB
 | 조각 | 만드는 법 | 비고 |
 |---|---|---|
 | 서버 | `server/Dockerfile` (빌드 위치는 `server/`) | 접수, 워커, 청구, 원본 보관이 한 프로그램에서 돈다. 역할은 `APP_ROLE_*`로 끌 수 있다 |
-| 화면 | `web/`에서 `npm ci && npm run build`, 결과는 `web/dist` | 문서 메뉴가 저장소의 `README.md`와 `docs/`를 읽으므로 빌드할 때 `web/`의 윗폴더가 함께 있어야 한다. 컨테이너로 만들 때는 `web/Dockerfile`(빌드 위치는 저장소 맨 위) |
+| 화면 | 저장소 맨 위의 `vercel.json`: `npm --prefix web ci`, `npm --prefix web run build`, 결과는 `web/dist` | 정적 파일로 올린다. 문서 메뉴가 저장소의 `README.md`와 `docs/`를 읽으므로 빌드는 저장소 맨 위에서 한다. 컨테이너로 만들 때는 `web/Dockerfile`(빌드 위치는 저장소 맨 위) |
 | Kafka | `apache/kafka:4.4.0` | 서버에서만 닿으면 된다 |
 | PostgreSQL | `postgres:18` | 서버에서만 닿으면 된다. 표는 서버가 켜질 때 만든다 |
 
-화면과 서버의 주소가 다르면 화면을 빌드할 때 `VITE_API_URL`에 서버 주소를 넣고, 서버의 `APP_ALLOWED_ORIGINS`에 화면 주소를 넣습니다. 주소가 같으면(개발 서버의 프록시) 둘 다 비워 둡니다.
+화면과 서버의 주소가 다르면 화면을 빌드할 때 `VITE_API_URL`에 서버 주소를 넣고(`web/.env.production`에 적어 둔다. 비밀 값이 아니다), 서버의 `APP_ALLOWED_ORIGINS`에 화면 주소를 넣습니다. 주소가 같으면(개발 서버의 프록시) 둘 다 비워 둡니다.
 
 ## 2. 서버의 환경 변수
 
