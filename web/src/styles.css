@@ -188,3 +188,41 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .motion-dots .dot.current { background: var(--accent); }
 .motion-note { margin: 10px 0 0; font-size: 12px; }
 .legend-dots { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+/* 실시간 구조도: 차오르는 구역, 굵어지는 선, 막힌 곳 */
+.diagram .edge { fill: none; transition: d 1.2s cubic-bezier(0.45, 0, 0.25, 1), stroke-width 0.6s, stroke 0.6s; }
+.diagram .edge.live { stroke: #8fa8e8; }
+.diagram .edge.moved { stroke: var(--warn); stroke-width: 3px !important; }
+.diagram .tank { fill: #eef1f6; }
+.diagram .tank-fill { fill: #f3b27a; transition: y 0.9s ease-out, height 0.9s ease-out; }
+.diagram .tank-fill.stop { fill: #d98b8b; }
+.diagram .box.pickable { cursor: pointer; }
+.diagram .box.pickable:hover .frame { stroke: var(--accent); }
+.diagram .box.picked .frame { stroke: var(--accent); stroke-width: 2.5; }
+.diagram .box.dead .frame { stroke: #a12626; stroke-dasharray: 6 4; fill: #fbeeee; }
+.diagram .box.dead .state { fill: #a12626; font-weight: 700; }
+.diagram .dead-mark { stroke: #a12626; stroke-width: 3; stroke-linecap: round; fill: none; }
+.diagram .hot-ring { fill: none; stroke: var(--warn); stroke-width: 2; animation: hot 1.4s ease-in-out infinite; }
+@keyframes hot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.diagram .blocked .inner { fill: #fff1e3; stroke: var(--warn); stroke-width: 1.5; animation: hot 0.9s ease-in-out 2; }
+.diagram .blocked .small { fill: var(--warn); font-weight: 700; }
+.diagram .small.warn { fill: var(--warn); font-weight: 700; }
+.bottleneck { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: 0 0 10px; padding: 9px 12px; border-radius: 10px; background: #eef7f1; font-size: 14px; }
+.bottleneck strong { color: var(--ok); white-space: nowrap; }
+.bottleneck.warn { background: #fff4e8; }
+.bottleneck.warn strong { color: var(--warn); }
+.stage-detail { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: #f7f9ff; }
+.stage-detail-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 6px; }
+.stage-detail-head .why-links { margin-top: 0; }
+.stage-detail-head button { margin-left: auto; font-size: 12px; padding: 3px 10px; background: #fff; color: var(--text); border: 1px solid var(--line); }
+.stage-detail th { color: var(--text); font-weight: 500; }
+.stage-detail td { white-space: normal; }
+@media (prefers-reduced-motion: reduce) {
+  .diagram .dot, .diagram .hot-ring { animation: none; }
+}
+/* 점은 초당 15번만 다시 그린다. 매 프레임 다시 그리면 대량 전송 중 CPU를 많이 쓴다. */
+.diagram .dot { animation-timing-function: steps(15); }
+.diagram.still .dot { display: none; }
+.diagram.still * { transition: none !important; animation: none !important; }
+.still-toggle { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.still-toggle input { min-width: 0; }
