@@ -697,7 +697,7 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
   .live-split { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; align-items: start; }
   .live-main { grid-column: 1; grid-row: 1; }
   .live-side { grid-column: 2; grid-row: 1; }
-  .live-side { position: sticky; top: 108px; max-height: calc(100vh - 124px); overflow-y: auto; border-radius: 20px; scrollbar-width: thin; }
+  .live-side { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; border-radius: 20px; scrollbar-width: thin; }
   .live-side > section { margin-top: 0 !important; padding: 22px 22px 14px; }
   .live-main > section:first-child { margin-top: 0 !important; }
   .live-side .demo-head { flex-direction: column; gap: 8px; }
@@ -712,5 +712,7 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
   .live-side .demo-workers { height: 36px; padding-left: 10px; }
   main:not(.landing) .live-side .demo button.worker { height: 26px; padding: 0 7px; }
   main:not(.landing) .live-side .demo button.worker small { display: none; }
-  #pay, #reversal { scroll-margin-top: 110px; }
+  #pay, #reversal { scroll-margin-top: 76px; }
 }
+@media (min-width: 1280px) { .site-nav.wide .site-nav-inner { max-width: 1640px; } }
+@media (min-width: 900px) { .site-nav.home .site-nav-inner { padding-left: 64px; padding-right: 64px; } }

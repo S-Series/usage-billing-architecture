@@ -25,7 +25,7 @@ export default function Root() {
   const docParts = path.startsWith("/docs") ? path.split("/").slice(2) : null;
   return (
     <>
-      <nav className={isHome ? (scrolled ? "site-nav home" : "site-nav home clear") : "site-nav"}>
+      <nav className={isHome ? (scrolled ? "site-nav home" : "site-nav home clear") : isLive ? "site-nav wide" : "site-nav"}>
         <div className="site-nav-inner">
           <Link to="/" className="brand">
             사용량 과금 흐름
