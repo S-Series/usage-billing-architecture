@@ -50,7 +50,8 @@ const WIDTH = 720;
 
 /** 글자가 길면 점을 알약 모양으로 늘린다. */
 function tokenWidth(label: string): number {
-  return label.length <= 2 ? 24 : 12 + label.length * 13;
+  const text = [...label].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 13 : 8), 0);
+  return Math.max(24, text + 12);
 }
 
 const NODE_H = 92;
