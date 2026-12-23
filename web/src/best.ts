@@ -86,6 +86,30 @@ const list: Best[] = [
     sources: [{ doc: "Qurious_04", at: "Q28.", label: "왜 Kafka인가" }],
   },
   {
+    id: "partitions-workers",
+    q: "왜 구역은 10개, 워커는 5대인가?",
+    a: "한 구역은 워커 한 대만 읽으므로 구역 수가 워커 수의 상한이고, 10개는 워커를 10대까지 늘릴 여유입니다.",
+    options: [
+      {
+        name: "급할 때 워커를 구역 수보다 많이 두기",
+        lose: "구역 수를 넘는 워커는 맡을 구역이 없어 논다.",
+      },
+      {
+        name: "구역 10개에 워커 5대로 시작",
+        good: "밀리면 워커를 10대까지 늘릴 수 있다.",
+        chosen: true,
+      },
+    ],
+    price:
+      "워커를 늘린 만큼 빨라지지는 않습니다. 개발 PC 측정에서 초당 1대 약 9,900건, 3대 약 17,900건, 5대 약 21,400건이었고 막는 곳은 CPU였습니다.",
+    switchWhen:
+      "밀림이 계속되면 먼저 워커를 10대까지 늘리고, 그 이상이면 구역 수를 늘립니다. 구역 수를 늘려도 중복은 DB의 event_id 기본 키에서 막힙니다.",
+    sources: [
+      { doc: "Qurious_04", at: "Q29.", label: "워커를 20대로 늘리면" },
+      { doc: "README", at: "워커 수는", label: "측정값" },
+    ],
+  },
+  {
     id: "partition-key",
     q: "왜 큐의 구역을 고객이 아니라 event_id로 나누나?",
     a: "대형 고객 한 곳이 몰려도 한 구역에 쌓이지 않게 하기 위해서입니다.",
@@ -378,7 +402,7 @@ const pick = (ids: string[]): Best[] => ids.map((id) => byId.get(id)!);
 export const bestByStage: Record<string, Best[]> = {
   intake: pick(["queue-buffer"]),
   queue: pick(["why-kafka", "partition-key"]),
-  worker: pick(["no-redis", "bookmark-in-db"]),
+  worker: pick(["partitions-workers", "no-redis", "bookmark-in-db"]),
   db: pick(["dedupe-where", "rdb"]),
   archive: pick(["raw-archive"]),
   recon: pick(["raw-archive"]),
@@ -392,7 +416,7 @@ export const bestByTopic: Record<string, Best[]> = {
   intake: pick(["queue-buffer", "why-kafka", "partition-key"]),
   dedupe: pick(["dedupe-where"]),
   failover: pick(["bookmark-in-db"]),
-  aggregation: pick(["no-redis", "rdb"]),
+  aggregation: pick(["no-redis", "partitions-workers", "rdb"]),
   reconcile: pick(["raw-archive"]),
   close: pick(["closed-immutable", "price-time"]),
   reversal: pick(["reversal-how", "refund-when"]),
@@ -404,6 +428,7 @@ export const bestForOverview: Best[] = pick([
   "queue-buffer",
   "why-kafka",
   "partition-key",
+  "partitions-workers",
   "no-redis",
   "bookmark-in-db",
   "dedupe-where",

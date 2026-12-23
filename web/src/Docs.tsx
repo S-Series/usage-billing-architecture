@@ -63,7 +63,7 @@ export function DocPage({ name, at }: { name: string; at?: string }) {
   useEffect(() => {
     if (!at) return;
     // 찾아갈 제목이 있으면 그 자리로 내려간다.
-    const heading = [...document.querySelectorAll(".doc h1, .doc h2, .doc h3, .doc h4")].find((h) =>
+    const heading = [...document.querySelectorAll(".doc h1, .doc h2, .doc h3, .doc h4, .doc p")].find((h) =>
       (h.textContent ?? "").includes(at),
     );
     if (heading) {
