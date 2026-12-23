@@ -321,3 +321,24 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .doc-table th, .doc-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; white-space: normal; }
 .doc-table th { background: #f4f6fa; }
 .doc-mermaid summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+
+/* 실시간 구조도: 도식과 같은 색과 모양 */
+.diagram svg { background: linear-gradient(180deg, #f4f7ff 0%, #fbfcff 55%); border-radius: 20px; }
+.diagram .frame { stroke: #dfe5f2; }
+.diagram .inner { fill: #f1f4fb; }
+.diagram .edge { stroke: #c3cde3; }
+.diagram .arrowhead { fill: #c3cde3; }
+.diagram .edge.live { stroke: #7f9cf0; }
+.diagram .dot { fill: #2456d6; }
+.diagram .box.ok .state { fill: #159a5b; font-weight: 700; }
+.diagram .box.busy .frame { stroke: #e2680e; stroke-width: 2; }
+.diagram .box.busy .state, .diagram .box.stop .state { fill: #e2680e; }
+.diagram .box.stop .frame { stroke: #c0392b; stroke-width: 2; fill: #fdf5f4; }
+.diagram .box.stop .state { fill: #c0392b; }
+.diagram .tank { fill: #edf1f9; }
+.diagram .tank-fill { fill: #f6b073; }
+.diagram .tank-fill.stop { fill: #e48e86; }
+.diagram .sign { font-size: 34px; font-weight: 800; fill: #a7b0c0; }
+.diagram .sign.good { fill: #159a5b; }
+.diagram .sign.bad { fill: #e5484d; }
+.diagram .big { fill: #16223b; }

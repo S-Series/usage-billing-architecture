@@ -161,9 +161,7 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
         <Edge x1={740} y1={592} x2={562} y2={676} rate={0} unit={unit} max={maxRate} dashed />
         <Edge x1={410} y1={736} x2={410} y2={790} rate={0} unit={unit} max={maxRate} dashed />
         <Edge x1={410} y1={866} x2={410} y2={920} rate={0} unit={unit} max={maxRate} dashed />
-        <text x={592} y={636} className="edge-label">대사가 맞아야 마감</text>
-        <text x={420} y={768} className="edge-label">마감할 때 청구서를 만든다</text>
-        <text x={420} y={898} className="edge-label">받을 돈이 최소 금액을 넘으면 결제</text>
+        <text x={592} y={636} className="edge-label">맞아야 마감</text>
         {!anyRunning && (
           <text x={330} y={302} textAnchor="middle" className="edge-label warn">
             워커가 멈춰 있어 큐에서 기다리는 중입니다. 잃어버린 것이 아닙니다.
@@ -301,20 +299,21 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
           onPick={pick("recon")}
           picked={selected === "recon"}
         >
-          <text x={678} y={532} className="small">원본과 집계를</text>
-          <text x={678} y={548} className="small">따로 더해 비교</text>
-          <text x={678} y={572} className={recon?.status === "MISMATCHED" ? "small warn" : "small"}>
-            {recon === undefined ? "" : recon.status === "MISMATCHED" ? `${n(recon.diffCount)}곳이 다름` : recon.ingestedDate}
+          <text x={740} y={548} textAnchor="middle" className={recon?.status === "MISMATCHED" ? "sign bad" : recon?.status === "MATCHED" ? "sign good" : "sign"}>
+            {recon?.status === "MISMATCHED" ? "≠" : recon?.status === "MATCHED" ? "=" : "?"}
+          </text>
+          <text x={740} y={576} textAnchor="middle" className={recon?.status === "MISMATCHED" ? "small warn" : "small"}>
+            {recon === undefined ? "원본과 집계" : recon.status === "MISMATCHED" ? `${n(recon.diffCount)}곳이 다름` : "원본 = 집계"}
           </text>
         </Box>
 
         <Box x={260} y={650} w={300} h={86} title="월 마감과 이월" state={`${closedCount}개 달 마감`} tone="ok" onPick={pick("close")} picked={selected === "close"}>
-          <text x={274} y={696} className="small">열린 달 {data.periods.length - closedCount}개</text>
-          <text x={274} y={714} className="small">마감한 달은 고치지 않고, 늦은 사용량은 다음 달로</text>
+          <text x={410} y={708} textAnchor="middle" className="mid">
+            마감 {closedCount} · 열림 {data.periods.length - closedCount}
+          </text>
         </Box>
         <Box x={260} y={790} w={300} h={76} title="청구서" state={data.invoiceCount > 0 ? `${n(data.invoiceCount)}장 발행` : "아직 없음"} tone="ok" onPick={pick("invoice")} picked={selected === "invoice"}>
-          <text x={274} y={838} className="small">요청 시각의 단가를 붙이고</text>
-          <text x={274} y={854} className="small">마지막에 한 번 반올림</text>
+          <text x={410} y={846} textAnchor="middle" className="mid">{n(data.invoiceCount)}장</text>
         </Box>
         <Box
           x={260}
@@ -328,13 +327,15 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
           onPick={pick("pay")}
           picked={selected === "pay"}
         >
-          <text x={274} y={968} className="small">아직 받지 않은 돈 {n(dueTotal)}원</text>
+          <text x={274} y={968} className="small">받을 돈 {n(dueTotal)}원</text>
           <text x={274} y={986} className={g !== null && g.refundsNeedingAttention + g.paymentsNeedingAttention > 0 ? "small warn" : "small"}>
             {g === null
               ? ""
               : g.refundsNeedingAttention + g.paymentsNeedingAttention > 0
                 ? `사람이 확인할 것 ${n(g.refundsNeedingAttention + g.paymentsNeedingAttention)}건`
-                : "번복하면 더 받은 돈을 바로 환불"}
+                : g.refunded !== null && g.refunded > 0
+                  ? `환불 ${n(g.refunded)}원`
+                  : ""}
           </text>
         </Box>
         <g className="pending-box">
@@ -553,7 +554,7 @@ function Box(props: {
       onClick={props.onPick}
     >
       {props.hot && <rect x={props.x - 5} y={props.y - 5} width={props.w + 10} height={props.h + 10} rx={14} className="hot-ring" />}
-      <rect x={props.x} y={props.y} width={props.w} height={props.h} rx={10} className="frame" />
+      <rect x={props.x} y={props.y} width={props.w} height={props.h} rx={14} className="frame" />
       <text x={props.x + pad} y={props.y + 22} className={props.compact ? "title compact" : "title"}>{props.title}</text>
       {props.compact ? (
         <text x={props.x + pad} y={props.y + 39} className="state">{props.state}</text>
