@@ -780,3 +780,4 @@ main:not(.landing) button.portal-more { margin-top: 10px; height: 34px; padding:
 .portal-subtotal strong { color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; }
 .portal-invoice-body p.portal-sub { margin: 20px 0 0; text-align: right; }
 .portal-invoice-body .portal-sums { margin-top: 4px; }
+.portal-carried.ended { background: #e9eeff; color: #1a56ff; }

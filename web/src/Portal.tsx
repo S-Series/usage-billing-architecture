@@ -345,6 +345,9 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                           <td>
                             {d.date}
                             {d.usagePeriodId !== invoice.periodId && <span className="portal-carried">지난달에서 넘어옴</span>}
+                            {d.date.slice(0, 7) !== d.usagePeriodId && (
+                              <span className="portal-carried ended">{Number(d.usagePeriodId.slice(5))}월에 끝난 호출</span>
+                            )}
                           </td>
                           <td>{d.model}</td>
                           <td>{METRIC[d.metricType] ?? d.metricType}</td>
@@ -364,6 +367,9 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                     <span>{picked ? `${picked} 소계` : "전체 합계"} · {n(rows.length)}줄 · 반올림 전</span>
                     <strong>{subtotal.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}원</strong>
                   </p>
+                  {rows.some((d) => d.date.slice(0, 7) !== d.usagePeriodId) && (
+                    <p className="portal-caveat">날짜는 호출을 시작한 날이고, 어느 달 사용량인지는 호출이 끝난 때로 정합니다. 달이 바뀔 때 걸친 호출에는 끝난 달을 표시했습니다.</p>
+                  )}
                   {carried && (
                     <p className="portal-caveat">"지난달에서 넘어옴"은 앞선 달에 썼지만 그 달 마감 뒤에 도착해 이 청구서에 실린 사용량입니다.</p>
                   )}
