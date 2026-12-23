@@ -733,3 +733,39 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
   .site-nav.home .site-nav-inner > a:not(.brand) { padding: 5px 10px; font-size: 13px; }
   .site-nav .nav-cta .nav-contact, .site-nav .nav-cta .nav-demo { font-size: 13px; padding: 6px 12px; }
 }
+
+/* 메뉴 바로 아래 둘째 줄: 운영 화면과 단계별 설명 */
+.sub-nav { border-top: 1px solid #eceef2; background: #fafbfc; }
+.sub-nav-inner { max-width: 1000px; margin: 0 auto; padding: 0 24px; height: 44px; display: flex; align-items: center; gap: 2px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+.sub-nav-inner::-webkit-scrollbar { display: none; }
+.site-nav .sub-nav a { font-size: 13.5px; font-weight: 500; color: #4a5263; padding: 5px 11px; flex: none; }
+.site-nav .sub-nav a:first-child { margin-left: -11px; font-weight: 700; color: var(--text); }
+.site-nav .sub-nav a.active { background: #e9eeff; color: #1a56ff; font-weight: 700; }
+.sub-nav-label { flex: none; font-size: 12px; color: var(--muted); margin: 0 6px 0 10px; padding-left: 14px; border-left: 1px solid #dfe3ea; }
+.site-nav:not(.home) .nav-cta .nav-contact, .site-nav:not(.home) .nav-cta .nav-demo { padding-top: 5px; padding-bottom: 5px; }
+@media (min-width: 1280px) {
+  .site-nav.wide .sub-nav-inner { max-width: 1640px; }
+  .live-side { top: 120px; max-height: calc(100vh - 136px); }
+  #pay, #reversal { scroll-margin-top: 120px; }
+}
+@media (max-width: 720px) {
+  .sub-nav-inner { padding: 0 16px; }
+  .site-nav:not(.home) .site-nav-inner { position: relative; }
+  .site-nav:not(.home) .brand { flex-basis: 100%; margin-right: 0; }
+  .site-nav:not(.home) .nav-cta { position: absolute; right: 16px; top: 10px; }
+  .site-nav:not(.home) .site-nav-inner > a:not(.brand) { padding: 5px 10px; font-size: 13px; }
+}
+
+/* 고객 화면: 넓은 창에서는 왼쪽에 사용량과 청구서, 오른쪽에 요금과 결제 */
+.portal-main > section:first-child { margin-top: 24px; }
+.portal-sub { font-size: 13px; font-weight: 700; color: var(--muted); margin: 14px 0 6px; }
+.portal-invoice-body .portal-caveat { margin-top: 10px; }
+@media (min-width: 1280px) {
+  main.portal-wide { max-width: 1640px; }
+  .site-nav.wide .site-nav-inner { max-width: 1640px; }
+  .portal-split { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; align-items: start; }
+  .portal-main { grid-column: 1; grid-row: 1; }
+  .portal-main > section:first-child { margin-top: 0; }
+  .portal-split > .portal-top { grid-column: 2; grid-row: 1; grid-template-columns: 1fr; position: sticky; top: 76px; }
+}
+@media (max-width: 720px) { main:not(.landing) .demo button.worker small { display: none; } .demo-workers { max-width: 100%; } }

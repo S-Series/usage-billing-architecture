@@ -6,6 +6,7 @@ import { openTossPaymentWindow, takeTossReturn } from "./toss";
 type OpenMonth = {
   periodId: string;
   lines: { model: string; metricType: string; quantity: number; unitPrice: number; estimated: number }[];
+  days: { date: string; inputTokens: number; outputTokens: number; estimated: number }[];
   estimatedExact: number;
   estimatedTotal: number;
   failedTokens: number;
@@ -83,6 +84,7 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [opened, setOpened] = useState<number | null>(null);
+  const [openUsage, setOpenUsage] = useState<string | null>(null);
 
   const refresh = useCallback(
     () =>
@@ -183,7 +185,8 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
       <DemoBanner />
       {notice && <p className="portal-notice">{notice}</p>}
 
-      <div className="portal-top">
+      <div className="portal-split">
+      <aside className="portal-top">
         <section className="card portal-estimate">
           <p className="portal-label">{current ? `${month(current.periodId)} 예상 요금` : "이번 달 예상 요금"}</p>
           <p className="portal-big">{current ? won(current.estimatedTotal) : "0원"}</p>
@@ -204,43 +207,72 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
           )}
           <p className="portal-tiny">결제는 토스페이먼츠 테스트 모드입니다. 실제 돈은 움직이지 않습니다.</p>
         </section>
-      </div>
-
+      </aside>
+      <div className="portal-main">
       <section className="card">
         <h2>아직 청구되지 않은 사용량</h2>
         {data.openMonths.length === 0 && <p className="muted">마감하지 않은 달에 쌓인 사용량이 없습니다.</p>}
         {data.openMonths.map((m) => (
-          <div key={m.periodId} className="portal-month">
-            <h3>
-              {month(m.periodId)} <span>예상 {won(m.estimatedTotal)}</span>
-            </h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>모델</th>
-                  <th>항목</th>
-                  <th className="r">사용량</th>
-                  <th className="r">단가</th>
-                  <th className="r">예상 금액</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.lines.map((l) => (
-                  <tr key={`${l.model}-${l.metricType}-${l.unitPrice}`}>
-                    <td>{l.model}</td>
-                    <td>{METRIC[l.metricType] ?? l.metricType}</td>
-                    <td className="r">{n(l.quantity)}</td>
-                    <td className="r">{l.unitPrice}원</td>
-                    <td className="r">{l.estimated.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="portal-caveat">
-              {m.carriedInTokens > 0 && `앞선 달에 쓰고 마감 뒤에 도착해 이 달로 넘어온 사용량 ${n(m.carriedInTokens)} 토큰이 들어 있습니다. `}
-              {m.failedTokens > 0 && `실패한 호출 ${n(m.failedTokens)} 토큰은 청구하지 않습니다. `}
-              {m.unpricedTokens > 0 && `단가를 찾지 못한 ${n(m.unpricedTokens)} 토큰은 예상 금액에서 빠져 있습니다.`}
-            </p>
+          <div key={m.periodId} className="portal-invoice">
+            <button className="portal-invoice-row" onClick={() => setOpenUsage(openUsage === m.periodId ? null : m.periodId)}>
+              <strong>{month(m.periodId)}</strong>
+              <span className="state">{n(m.lines.reduce((s, l) => s + l.quantity, 0))} 토큰</span>
+              <em>예상 {won(m.estimatedTotal)}</em>
+              <i>{openUsage === m.periodId ? "접기" : "내역"}</i>
+            </button>
+            {openUsage === m.periodId && (
+              <div className="portal-invoice-body">
+                <h3 className="portal-sub">날짜별</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>쓴 날 (UTC)</th>
+                      <th className="r">입력 토큰</th>
+                      <th className="r">출력 토큰</th>
+                      <th className="r">예상 금액</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.days.map((d) => (
+                      <tr key={d.date}>
+                        <td>{d.date}</td>
+                        <td className="r">{n(d.inputTokens)}</td>
+                        <td className="r">{n(d.outputTokens)}</td>
+                        <td className="r">{d.estimated.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <h3 className="portal-sub">모델별</h3>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>모델</th>
+                      <th>항목</th>
+                      <th className="r">사용량</th>
+                      <th className="r">단가</th>
+                      <th className="r">예상 금액</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {m.lines.map((l) => (
+                      <tr key={`${l.model}-${l.metricType}-${l.unitPrice}`}>
+                        <td>{l.model}</td>
+                        <td>{METRIC[l.metricType] ?? l.metricType}</td>
+                        <td className="r">{n(l.quantity)}</td>
+                        <td className="r">{l.unitPrice}원</td>
+                        <td className="r">{l.estimated.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="portal-caveat">
+                  {m.carriedInTokens > 0 && `앞선 달에 쓰고 마감 뒤에 도착해 이 달로 넘어온 사용량 ${n(m.carriedInTokens)} 토큰이 들어 있습니다. `}
+                  {m.failedTokens > 0 && `실패한 호출 ${n(m.failedTokens)} 토큰은 청구하지 않습니다. `}
+                  {m.unpricedTokens > 0 && `단가를 찾지 못한 ${n(m.unpricedTokens)} 토큰은 예상 금액에서 빠져 있습니다.`}
+                </p>
+              </div>
+            )}
           </div>
         ))}
       </section>
@@ -344,6 +376,8 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
           </table>
         )}
       </section>
+      </div>
+      </div>
     </div>
   );
 }

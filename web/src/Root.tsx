@@ -23,10 +23,13 @@ export default function Root() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  // 운영 화면과 단계별 설명은 한 묶음이라, 메뉴 바로 아래 둘째 줄로 오간다.
+  const isPortalPage = !!portalParts?.[0];
+  const hasSub = isLive || path === "/why" || slug !== null;
   const docParts = path.startsWith("/docs") ? path.split("/").slice(2) : null;
   return (
     <>
-      <nav className={isHome ? (scrolled ? "site-nav home" : "site-nav home clear") : isLive ? "site-nav wide" : "site-nav"}>
+      <nav className={isHome ? (scrolled ? "site-nav home" : "site-nav home clear") : isLive || isPortalPage ? "site-nav wide" : "site-nav"}>
         <div className="site-nav-inner">
           <Link to="/" className="brand">
             사용량 과금 흐름
@@ -34,7 +37,7 @@ export default function Root() {
           <Link to="/" className={isHome ? "active" : undefined}>
             소개
           </Link>
-          <Link to="/live" className={isLive ? "active" : undefined}>
+          <Link to="/live" className={isLive || slug !== null ? "active" : undefined}>
             운영 화면
           </Link>
           <Link to="/portal" className={portalParts ? "active" : undefined}>
@@ -46,15 +49,7 @@ export default function Root() {
           <Link to="/docs" className={docParts ? "active" : undefined}>
             문서
           </Link>
-          {!isHome && !portalParts && <span className="nav-sep" />}
-          {!isHome &&
-            !portalParts &&
-            topics.map((t) => (
-              <Link key={t.slug} to={`/why/${t.slug}`} className={slug === t.slug ? "active small" : "small"}>
-                {t.title}
-              </Link>
-            ))}
-          {isHome && (
+          {(
             <span className="nav-cta">
               {CONTACT_HREF ? (
                 <a className="nav-contact" href={CONTACT_HREF} target="_blank" rel="noopener noreferrer">
@@ -71,13 +66,28 @@ export default function Root() {
             </span>
           )}
         </div>
+        {hasSub && (
+          <div className="sub-nav">
+            <div className="sub-nav-inner">
+              <Link to="/live" className={isLive ? "active" : undefined}>
+                실시간 흐름
+              </Link>
+              <span className="sub-nav-label">왜 그렇게 했는지</span>
+              {topics.map((t) => (
+                <Link key={t.slug} to={`/why/${t.slug}`} className={slug === t.slug ? "active" : undefined}>
+                  {t.title}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
       {isHome ? (
         <Landing />
       ) : isLive ? (
         <App />
       ) : (
-        <main>
+        <main className={isPortalPage ? "portal-wide" : undefined}>
           {portalParts ? (
             portalParts[0] ? (
               <PortalPage tenantId={decodeURIComponent(portalParts[0])} />

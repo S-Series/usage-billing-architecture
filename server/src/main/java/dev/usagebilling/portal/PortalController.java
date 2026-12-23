@@ -37,8 +37,12 @@ public class PortalController {
 	 * @param failedTokens 실패한 호출의 토큰. 기록하되 청구하지 않는다
 	 * @param carriedInTokens 앞선 달에 썼지만 마감 뒤에 도착해 이 달 청구로 넘어온 토큰
 	 */
-	public record OpenMonth(String periodId, List<UsageLine> lines, BigDecimal estimatedExact,
+	public record OpenMonth(String periodId, List<UsageLine> lines, List<Day> days, BigDecimal estimatedExact,
 			BigDecimal estimatedTotal, long failedTokens, long carriedInTokens, long unpricedTokens) {
+	}
+
+	/** 하루 동안 쓴 양. date는 호출을 시작한 날(UTC)이다. */
+	public record Day(String date, long inputTokens, long outputTokens, BigDecimal estimated) {
 	}
 
 	public record InvoiceView(InvoiceService.Invoice invoice, SettlementService.Settlement settlement) {
@@ -145,7 +149,25 @@ public class PortalController {
 					SELECT coalesce(sum(amount), 0) FROM usage_sharded
 					 WHERE tenant_id = :t AND billing_period_id = :p AND period_id <> :p AND status = 'succeeded'
 					""").param("t", tenantId).param("p", period).query(Long.class).single();
-			months.add(new OpenMonth(period, lines, exact, exact.setScale(0, RoundingMode.HALF_UP), failed, carried,
+			List<Day> days = jdbc.sql("""
+					SELECT to_char(u.started_hour AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+					       coalesce(sum(u.amount) FILTER (WHERE u.metric_type = 'input_tokens'), 0) AS input,
+					       coalesce(sum(u.amount) FILTER (WHERE u.metric_type = 'output_tokens'), 0) AS output,
+					       coalesce(sum(u.amount * p.unit_price), 0) AS amount
+					  FROM usage_sharded u
+					  LEFT JOIN price_versions p
+					    ON p.model = u.model AND p.metric_type = u.metric_type
+					   AND u.started_hour >= p.effective_from
+					   AND (p.effective_to IS NULL OR u.started_hour < p.effective_to)
+					 WHERE u.tenant_id = :t AND u.billing_period_id = :p AND u.status = 'succeeded' AND u.amount > 0
+					 GROUP BY 1 ORDER BY 1
+					""")
+				.param("t", tenantId)
+				.param("p", period)
+				.query((rs, n) -> new Day(rs.getString("day"), rs.getLong("input"), rs.getLong("output"),
+						rs.getBigDecimal("amount")))
+				.list();
+			months.add(new OpenMonth(period, lines, days, exact, exact.setScale(0, RoundingMode.HALF_UP), failed, carried,
 					unpriced));
 		}
 		return months;
