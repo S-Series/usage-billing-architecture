@@ -808,3 +808,7 @@ main:not(.landing) button.portal-tenant { height: auto; align-items: flex-start;
 main:not(.landing) button.portal-tenant:hover { border-color: var(--accent); filter: none; }
 .portal-refused { color: var(--muted); }
 .land-note .land-wake { margin-left: 12px; height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: #8a4b08; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* 자동 초기화 안내, 방문자에게 운영자 전용 조작을 흐리게 */
+.auto-reset { margin: 6px 0 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.live-main.visitor :is(button, input, select, textarea):not([data-visitor-ok]):not([data-visitor-ok] *) { opacity: 0.35; pointer-events: none; filter: grayscale(1); }

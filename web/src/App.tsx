@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "./router";
 import { topics } from "./topics";
-import { getMe, getOverview, post, type Me, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
+import { accessHeaders, api, getMe, getOverview, post, type Me, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
 import OperationCard from "./Operation";
@@ -9,6 +9,9 @@ import DemoControls from "./DemoControls";
 import { everyWhileWatching } from "./watching";
 
 const TENANT = "tenant_A";
+
+type AutoResetStatus = { enabled: boolean; pending: boolean; afterMinutes: number; secondsLeft: number | null; waitingFor: string | null };
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}분 ${String(seconds % 60).padStart(2, "0")}초`;
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
 
 export default function App() {
@@ -22,6 +25,28 @@ export default function App() {
     getMe().then(setMe, () => setMe(null));
   }, []);
   useEffect(readMe, [readMe]);
+
+  const visitor = !!me && !me.open && me.role !== "OPERATOR";
+
+  // 자동 초기화까지 남은 시간. 서버에는 5초마다 묻고, 그 사이는 화면에서 1초씩 줄인다.
+  const [autoReset, setAutoReset] = useState<AutoResetStatus | null>(null);
+  useEffect(() => {
+    const read = () =>
+      fetch(api("/v1/demo/auto-reset"), { headers: accessHeaders() })
+        .then((r) => (r.ok ? r.json() : null))
+        .then(setAutoReset, () => undefined);
+    read();
+    const stopRead = everyWhileWatching(read, 5000);
+    const tick = window.setInterval(
+      () => setAutoReset((s) => (s && s.pending && s.secondsLeft ? { ...s, secondsLeft: s.secondsLeft - 1 } : s)),
+      1000,
+    );
+    return () => {
+      stopRead();
+      window.clearInterval(tick);
+    };
+  }, []);
+  const minutes = autoReset ? Math.round(autoReset.afterMinutes * 10) / 10 : 0;
 
   const [rates, setRates] = useState<Rates>({ into: [], outOf: [] });
   const previous = useRef<{ at: number; data: Overview } | null>(null);
@@ -95,6 +120,18 @@ export default function App() {
         <p className="sub">
           화면의 숫자는 모두 서버가 큐와 DB에서 지금 읽은 값입니다. 1초마다 새로 읽습니다.
         </p>
+        {autoReset?.enabled && (
+          <p className="auto-reset">
+            {autoReset.pending
+              ? autoReset.waitingFor
+                ? `시연 데이터는 하던 일이 끝나고 ${minutes}분 뒤 자동으로 초기화됩니다 (${autoReset.waitingFor})`
+                : `시연 데이터는 ${clock(autoReset.secondsLeft ?? 0)} 뒤 자동으로 초기화됩니다. 조작하면 ${minutes}분을 다시 셉니다.`
+              : `시연 데이터는 마지막 조작에서 ${minutes}분이 지나면 자동으로 초기화됩니다. 지금은 초기화된 상태입니다.`}
+          </p>
+        )}
+        {visitor && (
+          <p className="auto-reset">흐리게 보이는 버튼과 입력 칸은 운영자 전용입니다.</p>
+        )}
         {error && <p className="alert">서버에 연결하지 못했습니다 ({error}). 서버가 켜져 있는지 확인하세요.</p>}
       </header>
 
@@ -103,7 +140,7 @@ export default function App() {
           <aside className="live-side">
             <DemoControls data={data} busy={busy} notice={notice} run={run} me={me} onAccessChange={readMe} />
           </aside>
-          <div className="live-main">
+          <div className={visitor ? "live-main visitor" : "live-main"}>
           {data.demoEnabled && <OperationCard data={data} busy={busy} run={(label, path) => run(label, () => post(path))} />}
 
           <section>
@@ -259,7 +296,7 @@ function ReconCard(props: { data: Overview; busy: boolean; onRun: () => void; on
         워커가 만든 집계를 비교합니다. 토큰 1개라도 다르면 불일치입니다.
       </p>
       <div className="buttons">
-        <button disabled={props.busy || notReady} onClick={props.onRun}>
+        <button data-visitor-ok disabled={props.busy || notReady} onClick={props.onRun}>
           대사 실행
         </button>
       </div>

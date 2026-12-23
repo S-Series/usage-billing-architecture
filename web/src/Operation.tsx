@@ -40,7 +40,7 @@ export default function OperationCard(props: {
             최대 {(op?.maxEvents ?? 120000).toLocaleString("ko-KR")}건을 보냅니다.
           </p>
         </div>
-        <div className="buttons">
+        <div className="buttons" data-visitor-ok>
           {!active && (
             <button disabled={busy || bulkActive} onClick={() => run("운영 시작", "/v1/demo/operation/start")}>
               {op ? "다시 운영 시작" : "운영 시작"}
