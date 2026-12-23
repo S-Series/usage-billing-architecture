@@ -16,7 +16,7 @@ flowchart TB
 | 조각 | 만드는 법 | 비고 |
 |---|---|---|
 | 서버 | `server/Dockerfile` (빌드 위치는 `server/`) | 접수, 워커, 청구, 원본 보관이 한 프로그램에서 돈다. 역할은 `APP_ROLE_*`로 끌 수 있다 |
-| 화면 | 저장소 맨 위의 `vercel.json`: `npm --prefix web ci`, `npm --prefix web run build`, 결과는 `web/dist` | 정적 파일로 올린다. 문서 메뉴가 저장소의 `README.md`와 `docs/`를 읽으므로 빌드는 저장소 맨 위에서 한다. 컨테이너로 만들 때는 `web/Dockerfile`(빌드 위치는 저장소 맨 위) |
+| 화면 | 저장소 맨 위의 `vercel.json`: `cd web && npm ci`, `cd web && npm run build`, 결과는 `web/dist` | 정적 파일로 올린다. 문서 메뉴가 저장소의 `README.md`와 `docs/`를 읽으므로 빌드는 저장소 맨 위에서 한다. 컨테이너로 만들 때는 `web/Dockerfile`(빌드 위치는 저장소 맨 위) |
 | Kafka | `apache/kafka:4.4.0` | 서버에서만 닿으면 된다 |
 | PostgreSQL | `postgres:18` | 서버에서만 닿으면 된다. 표는 서버가 켜질 때 만든다 |
 
