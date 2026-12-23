@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { post, type Overview } from "./api";
+import { operatorLogin, operatorSignOut, post, type Me, type Overview } from "./api";
 
 const COUNTS = [1000, 10000, 100000, 1000000];
 const n = (v: number) => v.toLocaleString("ko-KR");
@@ -25,8 +25,13 @@ export default function DemoControls(props: {
   busy: boolean;
   notice: string | null;
   run: (label: string, action: () => Promise<unknown>) => void;
+  me: Me | null;
+  onAccessChange: () => void;
 }) {
-  const { data, busy, run, notice } = props;
+  const { data, busy, run, notice, me } = props;
+  const [password, setPassword] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const isOperator = !me || me.open || me.role === "OPERATOR";
   const [count, setCount] = useState(10000);
   const sending = data.bulk?.state === "SENDING";
   const bulkActive = sending || data.bulk?.state === "CATCHING_UP";
@@ -45,8 +50,63 @@ export default function DemoControls(props: {
     );
   }
 
+  if (!isOperator) {
+    return (
+      <section className="controls demo">
+        <h2>시연 조작</h2>
+        <p className="demo-locked">
+          방문자는 화면을 모두 볼 수 있고, <strong>운영 시작</strong>과 첫 화면의 네 가지 시연을 직접 해 볼 수 있습니다. 대량 전송, 마감, 번복,
+          완전 초기화는 운영자만 합니다. 버튼을 숨기는 것과 별개로, 서버가 요청마다 확인합니다.
+        </p>
+        {me?.operatorLogin ? (
+          <form
+            className="demo-login"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setLoginError(null);
+              try {
+                await operatorLogin(password);
+                setPassword("");
+                props.onAccessChange();
+              } catch (err) {
+                setLoginError(err instanceof Error ? err.message : String(err));
+              }
+            }}
+          >
+            <input
+              type="password"
+              autoComplete="current-password"
+              placeholder="운영자 비밀번호"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button disabled={!password}>운영자로 들어가기</button>
+          </form>
+        ) : (
+          <p className="muted">이 서버에는 운영자 비밀번호가 설정되어 있지 않습니다.</p>
+        )}
+        {loginError && <p className="notice demo-notice">{loginError}</p>}
+        {notice && <p className="notice demo-notice">{notice}</p>}
+      </section>
+    );
+  }
+
   return (
     <section className="controls demo">
+      {me && !me.open && (
+        <p className="demo-operator">
+          운영자로 들어와 있습니다.
+          <button
+            className="sub"
+            onClick={() => {
+              operatorSignOut();
+              props.onAccessChange();
+            }}
+          >
+            나가기
+          </button>
+        </p>
+      )}
       <div className="demo-head">
         <h2>시연 조작</h2>
         <p className="demo-legend">

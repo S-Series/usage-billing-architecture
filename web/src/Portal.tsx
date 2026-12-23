@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { post, type Account, type Checkout, type Invoice, type Settlement } from "./api";
+import { accessHeaders, api, customerEntry, enterAsCustomer, post, type Account, type Checkout, type Invoice, type Settlement } from "./api";
 import { Link } from "./router";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 
@@ -45,7 +45,7 @@ function MetricTag({ type }: { type: string }) {
 }
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  const res = await fetch(api(path), { headers: accessHeaders() });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((body as { error?: string }).error ?? `서버 응답 ${res.status}`);
   return body as T;
@@ -54,7 +54,8 @@ async function get<T>(path: string): Promise<T> {
 function DemoBanner() {
   return (
     <p className="portal-demo">
-      <strong>시연용 화면입니다.</strong> 아직 로그인이 없어 고객을 골라 들어갑니다. 실제 서비스라면 로그인한 고객의 것만 보입니다.
+      <strong>체험용 입장입니다.</strong> 진짜 로그인 대신 고객을 골라 들어갑니다. 들어간 뒤에는 그 고객의 것만 볼 수 있고, 주소의 고객 ID를
+      바꿔도 서버가 거절합니다.
     </p>
   );
 }
@@ -66,6 +67,14 @@ export function PortalIndex() {
   useEffect(() => {
     get<TenantRow[]>("/v1/portal/tenants").then(setRows, (e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
+  const enter = async (tenantId: string) => {
+    try {
+      await enterAsCustomer(tenantId);
+      window.location.hash = `/portal/${tenantId}`;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
   return (
     <>
       <header>
@@ -82,11 +91,11 @@ export function PortalIndex() {
       {rows && rows.length > 0 && (
         <div className="portal-tenants">
           {rows.map((t) => (
-            <Link key={t.tenantId} to={`/portal/${t.tenantId}`} className="portal-tenant">
+            <button key={t.tenantId} className="portal-tenant" onClick={() => enter(t.tenantId)}>
               <strong>{t.name}</strong>
               <span>{t.tenantId}</span>
-              <em>{t.invoices > 0 ? `청구서 ${n(t.invoices)}장` : "청구서 없음"}</em>
-            </Link>
+              <em>{t.invoices > 0 ? `청구서 ${n(t.invoices)}장` : "청구서 없음"} · 입장</em>
+            </button>
           ))}
         </div>
       )}
@@ -176,8 +185,21 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
         <header>
           <h1>고객 화면</h1>
         </header>
-        <p className="alert">읽지 못했습니다 ({error}).</p>
-        <p>
+        <p className="alert">볼 수 없습니다: {error}</p>
+        <p className="portal-refused">
+          {customerEntry() && customerEntry()!.tenantId !== tenantId
+            ? `지금은 ${customerEntry()!.tenantId}(으)로 입장해 있습니다. 다른 고객의 화면은 서버가 내주지 않습니다.`
+            : "이 고객으로 입장하지 않았습니다."}
+        </p>
+        <p className="buttons">
+          <button
+            onClick={async () => {
+              await enterAsCustomer(tenantId).catch(() => undefined);
+              refresh();
+            }}
+          >
+            {tenantId}(으)로 입장하기
+          </button>
           <Link to="/portal">고객 고르기로</Link>
         </p>
       </>

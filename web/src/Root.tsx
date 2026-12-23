@@ -5,6 +5,7 @@ import { PortalIndex, PortalPage } from "./Portal";
 import { DocIndex, DocPage } from "./Docs";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "./router";
+import Wake from "./Wake";
 import { TopicIndex, TopicPage } from "./TopicPages";
 import { topics } from "./topics";
 
@@ -85,16 +86,18 @@ export default function Root() {
       {isHome ? (
         <Landing />
       ) : isLive ? (
-        <App />
+        <Wake>
+          <App />
+        </Wake>
+      ) : portalParts ? (
+        <Wake>
+          <main className={isPortalPage ? "portal-wide" : undefined}>
+            {portalParts[0] ? <PortalPage tenantId={decodeURIComponent(portalParts[0])} /> : <PortalIndex />}
+          </main>
+        </Wake>
       ) : (
-        <main className={isPortalPage ? "portal-wide" : undefined}>
-          {portalParts ? (
-            portalParts[0] ? (
-              <PortalPage tenantId={decodeURIComponent(portalParts[0])} />
-            ) : (
-              <PortalIndex />
-            )
-          ) : docParts ? (
+        <main>
+          {docParts ? (
             docParts[0] ? (
               <DocPage name={docParts[0]} at={docParts[1] ? decodeURIComponent(docParts[1]) : undefined} />
             ) : (

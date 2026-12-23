@@ -788,3 +788,22 @@ main:not(.landing) button.portal-more { margin-top: 10px; height: 34px; padding:
 .metric-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .metric-tag.in { color: var(--metric-in); }
 .metric-tag.out { color: var(--metric-out); }
+
+/* 서버가 꺼져 있을 때 */
+.wake { margin: 12vh auto 0; max-width: 520px; text-align: center; padding: 56px 40px; background: #fff; border: 1px solid var(--line); border-radius: 24px; }
+.wake h1 { font-size: 28px !important; margin: 18px 0 12px !important; }
+.wake p { color: var(--muted); line-height: 1.7; margin: 0; }
+.wake .wake-time { margin-top: 18px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.wake-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); animation: wake-pulse 1.2s ease-in-out infinite; }
+@keyframes wake-pulse { 0%, 100% { transform: scale(0.7); opacity: 0.4; } 50% { transform: scale(1.25); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .wake-dot { animation: none; } }
+
+/* 권한: 운영자 잠금과 체험 고객 입장 */
+.demo-locked { font-size: 14px; line-height: 1.7; color: #4a5263; margin: 8px 0 16px; }
+.demo-login { display: flex; gap: 8px; flex-wrap: wrap; }
+.demo-login input { flex: 1; min-width: 150px; height: 40px; padding: 0 16px; border: 1px solid #c9ced8; border-radius: 999px; font: inherit; font-size: 14px; }
+.demo-operator { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 14px; border-radius: 12px; background: #e9eeff; color: #15317f; font-size: 13px; font-weight: 600; }
+main:not(.landing) .demo .demo-operator button { height: 30px; padding: 0 12px; font-size: 12.5px; }
+main:not(.landing) button.portal-tenant { height: auto; align-items: flex-start; text-align: left; font: inherit; border-radius: 18px; padding: 20px 22px; background: #fff; color: var(--text); border: 1px solid #e3e6eb; cursor: pointer; }
+main:not(.landing) button.portal-tenant:hover { border-color: var(--accent); filter: none; }
+.portal-refused { color: var(--muted); }

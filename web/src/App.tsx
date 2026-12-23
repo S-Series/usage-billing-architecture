@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "./router";
 import { topics } from "./topics";
-import { getOverview, post, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
+import { getMe, getOverview, post, type Me, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
 import OperationCard from "./Operation";
@@ -15,6 +15,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [me, setMe] = useState<Me | null>(null);
+  const readMe = useCallback(() => {
+    getMe().then(setMe, () => setMe(null));
+  }, []);
+  useEffect(readMe, [readMe]);
 
   const [rates, setRates] = useState<Rates>({ into: [], outOf: [] });
   const previous = useRef<{ at: number; data: Overview } | null>(null);
@@ -95,7 +101,7 @@ export default function App() {
       {data && (
         <div className="live-split">
           <aside className="live-side">
-            <DemoControls data={data} busy={busy} notice={notice} run={run} />
+            <DemoControls data={data} busy={busy} notice={notice} run={run} me={me} onAccessChange={readMe} />
           </aside>
           <div className="live-main">
           {data.demoEnabled && <OperationCard data={data} busy={busy} run={(label, path) => run(label, () => post(path))} />}
