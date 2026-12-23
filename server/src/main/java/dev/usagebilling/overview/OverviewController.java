@@ -54,7 +54,8 @@ public class OverviewController {
 			BulkSender.Status bulk, Archive archive, List<ReconciliationService.Result> reconciliations,
 			List<dev.usagebilling.billing.PeriodService.Period> periods, long invoiceCount,
 			List<dev.usagebilling.payment.SettlementService.Settlement> settlements, Gateway gateway,
-			List<dev.usagebilling.payment.SettlementService.Account> accounts) {
+			List<dev.usagebilling.payment.SettlementService.Account> accounts,
+			dev.usagebilling.demo.LiveOperation.Status operation) {
 	}
 
 	/**
@@ -157,8 +158,12 @@ public class OverviewController {
 				settlementService.stream()
 					.findFirst()
 					.map(s -> shown.stream().map(Invoice::tenantId).distinct().map(s::account).toList())
-					.orElse(List.of()));
+					.orElse(List.of()),
+				liveOperation.stream().findFirst().map(dev.usagebilling.demo.LiveOperation::status).orElse(null));
 	}
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private ObjectProvider<dev.usagebilling.demo.LiveOperation> liveOperation;
 
 	private Usage usage() {
 		List<UsageRow> rows = jdbc.sql("""

@@ -158,6 +158,20 @@ export type Overview = {
   };
   invoices: Invoice[];
   bulk: BulkStatus | null;
+  operation: {
+    runId: number;
+    state: "RUNNING" | "PAUSED" | "DONE" | "STOPPED" | "BLOCKED" | "FAILED";
+    month: string;
+    day: number;
+    line: string;
+    sent: number;
+    notAccepted: number;
+    maxEvents: number;
+    realSeconds: number;
+    source: string | null;
+    steps: { key: string; title: string; state: "WAITING" | "RUNNING" | "DONE" | "SKIPPED" | "BLOCKED"; result: string | null }[];
+    reasons: string[];
+  } | null;
 };
 
 export type BulkStatus = {

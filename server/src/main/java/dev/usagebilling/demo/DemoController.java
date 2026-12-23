@@ -180,8 +180,13 @@ public class DemoController {
 	/** 시연 데이터를 모두 지우고 처음 상태로 돌린다. 단가표와 고객은 남는다. */
 	@PostMapping("/v1/demo/reset")
 	public ResponseEntity<Object> reset() throws Exception {
+		if (live.isActive()) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "운영 시나리오를 끝낸 뒤에 초기화할 수 있습니다"));
+		}
 		try {
-			return ResponseEntity.ok(reset.reset());
+			Object result = reset.reset();
+			live.forget();
+			return ResponseEntity.ok(result);
 		}
 		catch (DemoReset.NotNow e) {
 			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", e.getMessage()));
@@ -190,6 +195,39 @@ public class DemoController {
 
 	@org.springframework.beans.factory.annotation.Autowired
 	private DemoReset reset;
+
+	@org.springframework.beans.factory.annotation.Autowired
+	private LiveOperation live;
+
+	/**
+	 * "운영 중이라면". 지난 한 달을 몇 분으로 줄여 평소 트래픽, 피크, 워커 장애, 중복, 대사, 마감, 이월을 차례로 일으킨다.
+	 * 바로 돌아오고, 진행 상황은 /v1/overview 의 operation 에 나온다.
+	 */
+	@PostMapping("/v1/demo/operation/start")
+	public ResponseEntity<Map<String, Object>> startOperation() {
+		String refused = live.start();
+		return refused == null ? ResponseEntity.accepted().body(Map.of("started", true))
+				: ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", refused));
+	}
+
+	@PostMapping("/v1/demo/operation/pause")
+	public Map<String, Object> pauseOperation() {
+		live.pause();
+		return Map.of("paused", true);
+	}
+
+	@PostMapping("/v1/demo/operation/resume")
+	public Map<String, Object> resumeOperation() {
+		live.resume();
+		return Map.of("paused", false);
+	}
+
+	/** 끝낸다. 이미 접수된 이벤트는 그대로 처리되고, 시나리오가 죽인 워커는 되살린다. */
+	@PostMapping("/v1/demo/operation/stop")
+	public Map<String, Object> stopOperation() {
+		live.stop();
+		return Map.of("stopping", true);
+	}
 
 	/** 가짜 결제 회사가 환불 요청을 거절하게 하거나, 다시 받게 한다. */
 	@PostMapping("/v1/demo/gateway/refund-failure/{state}")
@@ -237,6 +275,9 @@ public class DemoController {
 	public ResponseEntity<Map<String, Object>> bulk(@RequestBody BulkRequest request) {
 		if (request.count() < 1 || request.count() > BulkSender.MAX_COUNT) {
 			return ResponseEntity.badRequest().body(Map.of("error", "count must be 1 ~ " + BulkSender.MAX_COUNT));
+		}
+		if (live.isActive()) {
+			return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "운영 시나리오가 끝난 뒤에 보낼 수 있습니다"));
 		}
 		if (!bulk.start(request.count())) {
 			return ResponseEntity.status(HttpStatus.CONFLICT)

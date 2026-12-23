@@ -4,6 +4,7 @@ import { topics } from "./topics";
 import { getOverview, post, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
+import OperationCard from "./Operation";
 
 const TENANT = "tenant_A";
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
@@ -186,6 +187,8 @@ export default function App() {
             )}
             {notice && <p className="notice">{notice}</p>}
           </section>
+
+          {data.demoEnabled && <OperationCard data={data} busy={busy} run={(label, path) => run(label, () => post(path))} />}
 
           <section>
             <Diagram data={data} rates={rates} />

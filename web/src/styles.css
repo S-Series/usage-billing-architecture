@@ -450,3 +450,28 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .p-eq { font-size: 20px; font-weight: 800; fill: #159a5b; }
 .doc-diagram { margin: 12px 0; text-align: center; overflow-x: auto; }
 .doc-diagram svg { max-width: 100%; height: auto; }
+
+/* 운영 중이라면 */
+.operation.live { border-color: var(--accent); box-shadow: 0 6px 20px rgba(36, 86, 214, 0.12); }
+.op-head { display: flex; gap: 16px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.op-head h2 { margin: 0 0 4px; }
+.op-head p { margin: 0; font-size: 13px; max-width: 520px; }
+.op-line { margin: 14px 0 6px; padding: 10px 14px; border-radius: 12px; background: #eef3ff; font-weight: 700; font-size: 15.5px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.op-line.blocked, .op-line.failed { background: #fff1f0; color: #a12626; }
+.op-line.done { background: #eaf6ef; }
+.op-badge { font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.op-line.blocked .op-badge, .op-line.failed .op-badge { background: #c0392b; }
+.op-line.done .op-badge { background: #159a5b; }
+.op-reasons { margin: 4px 0 6px; padding-left: 22px; font-size: 13.5px; color: #a12626; }
+.op-steps { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.op-steps li { display: grid; grid-template-columns: 52px minmax(0, 250px) 1fr; gap: 8px; align-items: baseline; font-size: 13.5px; padding: 5px 8px; border-radius: 8px; color: var(--muted); }
+.op-steps li.running { background: #eef3ff; color: var(--text); font-weight: 700; }
+.op-steps li.done { color: var(--text); }
+.op-steps li.blocked { background: #fff1f0; color: #a12626; }
+.op-mark { font-size: 12px; font-weight: 800; text-align: center; color: var(--accent); }
+.op-steps li.done .op-mark { color: #159a5b; font-size: 14px; }
+.op-steps li.blocked .op-mark { color: #c0392b; }
+.op-result { color: #3a4658; font-weight: 400; }
+.op-foot { margin: 10px 0 0; font-size: 12.5px; }
+@media (max-width: 640px) { .op-steps li { grid-template-columns: 44px 1fr; } .op-result { grid-column: 2; } }
+section.card { overflow-x: auto; }
