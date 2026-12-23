@@ -24,6 +24,7 @@ const ORDER = [
   "04-decisions",
   "05-scenario-data",
   "06-schema",
+  "07-deploy",
   "Concepts",
   "Qurious_01",
   "Qurious_02",

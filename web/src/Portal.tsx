@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { accessHeaders, api, customerEntry, enterAsCustomer, post, type Account, type Checkout, type Invoice, type Settlement } from "./api";
 import { Link } from "./router";
+import { everyWhileWatching } from "./watching";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 
 type OpenMonth = {
@@ -128,8 +129,7 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
   useEffect(() => {
     setData(null);
     refresh();
-    const timer = setInterval(refresh, 3000);
-    return () => clearInterval(timer);
+    return everyWhileWatching(refresh, 3000);
   }, [refresh]);
 
   // 결제창에서 돌아왔으면 서버에 결제 확정을 요청한다.

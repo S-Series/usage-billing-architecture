@@ -6,6 +6,7 @@ import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
 import OperationCard from "./Operation";
 import DemoControls from "./DemoControls";
+import { everyWhileWatching } from "./watching";
 
 const TENANT = "tenant_A";
 const METRIC: Record<string, string> = { input_tokens: "입력 토큰", output_tokens: "출력 토큰" };
@@ -51,8 +52,7 @@ export default function App() {
   // 1초마다 서버의 현재 숫자를 다시 읽는다.
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
+    return everyWhileWatching(refresh, 1000);
   }, [refresh]);
 
   // 토스 결제창에서 돌아왔으면 주소에 붙어 온 값으로 서버에 결제 확정을 요청한다.

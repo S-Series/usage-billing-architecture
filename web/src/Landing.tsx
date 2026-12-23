@@ -1,3 +1,4 @@
+import { everyWhileWatching, serverWanted, wantServer } from "./watching";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getOverview, post, type Overview } from "./api";
 import { Link } from "./router";
@@ -69,6 +70,7 @@ const PROBLEMS: {
 export default function Landing() {
   const [data, setData] = useState<Overview | null>(null);
   const [offline, setOffline] = useState(false);
+  const [wanted, setWanted] = useState(serverWanted);
   const [running, setRunning] = useState<Key | null>(null);
   const [step, setStep] = useState<string>("");
   const [outcomes, setOutcomes] = useState<Partial<Record<Key, Outcome>>>({});
@@ -82,19 +84,20 @@ export default function Landing() {
 
   useEffect(() => {
     alive.current = true;
+    if (!wanted) return;
     const tick = () =>
       read().then(
         () => setOffline(false),
         () => setOffline(true),
       );
     tick();
-    const timer = setInterval(tick, 1000);
+    const stop = everyWhileWatching(tick, 1000);
     return () => {
       alive.current = false;
-      clearInterval(timer);
+      stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [wanted]);
 
   /** 조건이 맞을 때까지 0.3초마다 서버의 값을 다시 읽는다. */
   const until = async (ok: (d: Overview) => boolean, timeoutMs: number, watch?: (d: Overview) => void) => {
@@ -225,8 +228,10 @@ export default function Landing() {
 
   const opActive = data?.operation?.state === "RUNNING" || data?.operation?.state === "PAUSED";
   const bulkActive = data?.bulk?.state === "SENDING" || data?.bulk?.state === "CATCHING_UP";
-  const blocked = offline || !data
-    ? "서버가 꺼져 있어 지금은 해 볼 수 없습니다. 서버를 켜면 이 버튼이 살아납니다."
+  const blocked = !wanted
+    ? "시연 서버는 쓰지 않을 때 꺼 둡니다. 켜면 아래 버튼이 살아납니다."
+    : offline || !data
+    ? "서버를 깨우는 중입니다. 보통 30초쯤 걸리고, 켜지면 아래 버튼이 살아납니다."
     : !data.demoEnabled
       ? "시연 조작은 서버를 APP_DEMO_ENABLED=true 로 띄웠을 때만 켜집니다."
       : opActive
@@ -282,7 +287,22 @@ export default function Landing() {
         <div className="wrap">
           <h2 className="sec-title">네 가지 걱정</h2>
           <p className="sec-sub">설명 대신, 그 사고를 지금 이 서버에서 직접 일으켜 보세요.</p>
-          {(offline || (data && !data.demoEnabled)) && <p className="land-note">{blocked}</p>}
+          {(!wanted || offline || !data || !data.demoEnabled) && blocked && (
+            <p className="land-note">
+              {blocked}
+              {!wanted && (
+                <button
+                  className="land-wake"
+                  onClick={() => {
+                    wantServer();
+                    setWanted(true);
+                  }}
+                >
+                  서버 켜기
+                </button>
+              )}
+            </p>
+          )}
           <div className="problems">
             {PROBLEMS.map((p, i) => {
               const out = outcomes[p.key];

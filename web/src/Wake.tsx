@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ping } from "./api";
+import { isWatching, wantServer } from "./watching";
 
 /**
  * 서버가 필요한 화면을 감싼다. 서버가 답하지 않으면 "깨우는 중"을 보여 주고, 답할 때까지 2초마다 다시 묻는다.
@@ -14,6 +15,12 @@ export default function Wake({ children }: { children: ReactNode }) {
     let stop = false;
     const started = Date.now();
     const ask = async () => {
+      // 가려진 탭은 서버를 깨우지 않는다.
+      if (!isWatching()) {
+        timer = window.setTimeout(ask, 2000);
+        return;
+      }
+      wantServer();
       const ok = await ping();
       if (stop) return;
       if (ok) setAwake(true);

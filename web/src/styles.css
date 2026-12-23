@@ -807,3 +807,4 @@ main:not(.landing) .demo .demo-operator button { height: 30px; padding: 0 12px; 
 main:not(.landing) button.portal-tenant { height: auto; align-items: flex-start; text-align: left; font: inherit; border-radius: 18px; padding: 20px 22px; background: #fff; color: var(--text); border: 1px solid #e3e6eb; cursor: pointer; }
 main:not(.landing) button.portal-tenant:hover { border-color: var(--accent); filter: none; }
 .portal-refused { color: var(--muted); }
+.land-note .land-wake { margin-left: 12px; height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: #8a4b08; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
