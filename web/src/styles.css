@@ -781,3 +781,10 @@ main:not(.landing) button.portal-more { margin-top: 10px; height: 34px; padding:
 .portal-invoice-body p.portal-sub { margin: 20px 0 0; text-align: right; }
 .portal-invoice-body .portal-sums { margin-top: 4px; }
 .portal-carried.ended { background: #e9eeff; color: #1a56ff; }
+
+/* 입력 토큰과 출력 토큰의 색. 여기 두 값만 바꾸면 된다. */
+:root { --metric-in: #0b7f8c; --metric-out: #6a45d6; }
+.metric-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.metric-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.metric-tag.in { color: var(--metric-in); }
+.metric-tag.out { color: var(--metric-out); }

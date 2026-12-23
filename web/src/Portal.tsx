@@ -38,6 +38,12 @@ const n = (v: number) => v.toLocaleString("ko-KR");
 const won = (v: number) => `${Math.round(v).toLocaleString("ko-KR")}원`;
 const month = (id: string) => `${id.slice(0, 4)}년 ${Number(id.slice(5))}월`;
 
+/** 입력과 출력을 글자와 색으로 함께 구분하는 꼬리표. 색은 styles.css 의 --metric-in, --metric-out 두 곳에서 바꾼다. */
+function MetricTag({ type }: { type: string }) {
+  const kind = type === "input_tokens" ? "in" : type === "output_tokens" ? "out" : "";
+  return <span className={`metric-tag ${kind}`}>{METRIC[type] ?? type}</span>;
+}
+
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(path);
   const body = await res.json().catch(() => ({}));
@@ -239,8 +245,8 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                   <thead>
                     <tr>
                       <th>쓴 날 (UTC)</th>
-                      <th className="r">입력 토큰</th>
-                      <th className="r">출력 토큰</th>
+                      <th className="r"><MetricTag type="input_tokens" /></th>
+                      <th className="r"><MetricTag type="output_tokens" /></th>
                       <th className="r">예상 금액</th>
                     </tr>
                   </thead>
@@ -270,7 +276,7 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                     {m.lines.map((l) => (
                       <tr key={`${l.model}-${l.metricType}-${l.unitPrice}`}>
                         <td>{l.model}</td>
-                        <td>{METRIC[l.metricType] ?? l.metricType}</td>
+                        <td><MetricTag type={l.metricType} /></td>
                         <td className="r">{n(l.quantity)}</td>
                         <td className="r">{l.unitPrice}원</td>
                         <td className="r">{l.estimated.toLocaleString("ko-KR", { maximumFractionDigits: 2 })}원</td>
@@ -350,7 +356,7 @@ export function PortalPage({ tenantId }: { tenantId: string }) {
                             )}
                           </td>
                           <td>{d.model}</td>
-                          <td>{METRIC[d.metricType] ?? d.metricType}</td>
+                          <td><MetricTag type={d.metricType} /></td>
                           <td className="r">{n(d.quantity)}</td>
                           <td className="r">{d.unitPrice}원</td>
                           <td className="r">{d.amount.toLocaleString("ko-KR", { maximumFractionDigits: 4 })}원</td>
