@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { getOverview, post, type Overview } from "./api";
 import { Link } from "./router";
 
@@ -236,109 +236,182 @@ export default function Landing() {
   return (
     <main className="landing">
       <header className="hero">
-        <p className="hero-kicker">사용량 과금 흐름</p>
-        <h1>
-          쓴 만큼 정확히 청구합니다.
-          <br />
-          틀렸다면 고객이 손해 보지 않습니다.
-        </h1>
-        <p className="hero-sub">
-          API를 쓴 만큼 돈을 받는 서비스가 겪는 네 가지 사고를, 받는 순간부터 청구와 환불까지 한 흐름으로 막습니다. 아래에서 그
-          사고를 직접 일으켜 볼 수 있습니다.
-        </p>
-        <div className="hero-actions">
-          <Link to="/live" className="hero-button">
-            운영 화면에서 한 달 돌려 보기
-          </Link>
-          <Link to="/why" className="hero-link">
-            왜 이렇게 만들었나
-          </Link>
+        <div className="hero-art" aria-hidden="true">
+          <i /><i /><i /><i />
         </div>
-        <ul className="hero-rules">
-          <li>
-            <strong>받은 것은 잃지 않는다</strong>
-          </li>
-          <li>
-            <strong>한 번 쓴 것은 한 번만 청구한다</strong>
-          </li>
-          <li>
-            <strong>맞춰 본 뒤에만 마감한다</strong>
-          </li>
-          <li>
-            <strong>잘못 받은 돈은 바로 돌려준다</strong>
-          </li>
-        </ul>
+        <div className="hero-inner">
+          <p className="hero-kicker">USAGE-BASED BILLING</p>
+          <h1>
+            쓴 만큼 정확히 청구합니다.
+            <br />
+            틀렸다면 고객이 손해 보지 않습니다.
+          </h1>
+          <p className="hero-sub">
+            API를 쓴 만큼 돈을 받는 서비스가 겪는 네 가지 사고를, 받는 순간부터 청구와 환불까지 한 흐름으로 막습니다.
+          </p>
+          <div className="hero-actions">
+            <Link to="/live" className="pill light">
+              한 달 운영해 보기 <span>→</span>
+            </Link>
+            <a href="#worries" className="pill ghost" onClick={(e) => { e.preventDefault(); document.getElementById("worries")?.scrollIntoView({ behavior: "smooth" }); }}>
+              사고를 직접 일으켜 보기
+            </a>
+          </div>
+        </div>
+        <span className="hero-down" aria-hidden="true" />
       </header>
 
-      {(offline || (data && !data.demoEnabled)) && <p className="land-note">{blocked}</p>}
+      <section className="rules">
+        <div className="wrap rules-grid">
+          {[
+            ["받은 것은 잃지 않는다", "받았다는 답은 큐에 적힌 뒤에만"],
+            ["한 번 쓴 것은 한 번만 청구한다", "같은 event_id는 DB가 거절"],
+            ["맞춰 본 뒤에만 마감한다", "원본을 다시 더해 집계와 대조"],
+            ["잘못 받은 돈은 바로 돌려준다", "청구서는 그대로, 차감 기록과 환불"],
+          ].map(([title, sub], i) => (
+            <div key={title} className="rule">
+              <span className="rule-no">0{i + 1}</span>
+              <strong>{title}</strong>
+              <span className="rule-sub">{sub}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
-      <h2 className="land-h">이런 걱정, 직접 일으켜 보세요</h2>
-      <div className="problems">
-        {PROBLEMS.map((p, i) => {
-          const out = outcomes[p.key];
-          const mine = running === p.key;
-          return (
-            <article key={p.key} className={mine ? "problem running" : "problem"}>
-              <p className="problem-no">걱정 {i + 1}</p>
-              <h3>{p.worry}</h3>
-              <p className="problem-answer">{p.answer}</p>
-              <p className="problem-how">{p.how}</p>
-              <div className="problem-demo">
-                <button disabled={!!blocked || running !== null || bulkActive} title={blocked ?? undefined} onClick={() => start(p.key)}>
-                  {mine ? "하는 중…" : p.button}
-                </button>
-                <span className="muted">{p.does}</span>
-              </div>
-              {mine && data && (
-                <div className="problem-live">
-                  <span className="pulse" />
-                  <span>{step || "시작하는 중"}</span>
-                  <span className="live-num">큐에 기다리는 것 {n(data.queue.waiting)}건</span>
-                  <span className="live-workers">
-                    {data.worker.workers.map((w, k) => (
-                      <i key={w.name} className={w.running ? "up" : "down"} title={`워커 ${k + 1}`}>
-                        {k + 1}
-                      </i>
-                    ))}
-                  </span>
-                </div>
-              )}
-              {out && (
-                <ul className={out.ok ? "problem-result" : "problem-result failed"}>
-                  {out.lines.map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
-              )}
-              {out?.ok && <p className="problem-real">방금 이 서버가 실제로 처리하고 읽어 준 값입니다.</p>}
-              <p className="problem-more">
-                {p.more.map((m) => (
-                  <Link key={m.to} to={m.to}>
-                    {m.label}: 왜, 어떻게, 이게 최선일까 →
-                  </Link>
-                ))}
+      <section className="worries" id="worries">
+        <div className="wrap">
+          <h2 className="sec-title">네 가지 걱정</h2>
+          <p className="sec-sub">설명 대신, 그 사고를 지금 이 서버에서 직접 일으켜 보세요.</p>
+          {(offline || (data && !data.demoEnabled)) && <p className="land-note">{blocked}</p>}
+          <div className="problems">
+            {PROBLEMS.map((p, i) => {
+              const out = outcomes[p.key];
+              const mine = running === p.key;
+              return (
+                <Reveal key={p.key} className={mine ? "problem running" : "problem"}>
+                  <div className="problem-left">
+                    <p className="problem-no">0{i + 1}</p>
+                    <h3>{p.worry}</h3>
+                    <p className="problem-answer">{p.answer}</p>
+                    <p className="problem-how">{p.how}</p>
+                    <p className="problem-more">
+                      {p.more.map((m) => (
+                        <Link key={m.to} to={m.to}>
+                          {m.label} <span>→</span>
+                        </Link>
+                      ))}
+                      <span className="problem-more-hint">왜, 어떻게, 이게 최선일까</span>
+                    </p>
+                  </div>
+                  <div className="problem-right">
+                    <p className="demo-label">직접 해 보기</p>
+                    <p className="demo-does">{p.does}</p>
+                    <button className="pill solid" disabled={!!blocked || running !== null || bulkActive} title={blocked ?? undefined} onClick={() => start(p.key)}>
+                      {mine ? "하는 중…" : p.button}
+                    </button>
+                    {mine && data && (
+                      <div className="problem-live">
+                        <span className="pulse" />
+                        <span>{step || "시작하는 중"}</span>
+                        <span className="live-num">큐에 기다리는 것 {n(data.queue.waiting)}건</span>
+                        <span className="live-workers">
+                          {data.worker.workers.map((w, k) => (
+                            <i key={w.name} className={w.running ? "up" : "down"} title={`워커 ${k + 1}`}>
+                              {k + 1}
+                            </i>
+                          ))}
+                        </span>
+                      </div>
+                    )}
+                    {out && (
+                      <ul className={out.ok ? "problem-result" : "problem-result failed"}>
+                        {out.lines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {out?.ok && <p className="problem-real">방금 이 서버가 실제로 처리하고 읽어 준 값입니다.</p>}
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="month">
+        <div className="wrap">
+          <Reveal className="month-card">
+            <div className="month-text">
+              <p className="hero-kicker">LIVE OPERATION</p>
+              <h2>한 달이 통째로 흘러가는 모습</h2>
+              <p>
+                평소 트래픽, 피크, 워커 장애, 중복, 대사, 월 마감, 늦게 온 사용량의 이월이 약 2분에 차례로 일어납니다. 큐와 워커와
+                DB의 지금 숫자가 구조도에 그대로 보입니다.
               </p>
-            </article>
-          );
-        })}
-      </div>
+              <Link to="/live" className="pill ghost">
+                운영 화면 열기 <span>→</span>
+              </Link>
+            </div>
+            <dl className="month-stats">
+              <div>
+                <dt>피크 8만 건 접수</dt>
+                <dd>2.4~4.8<small>초</small></dd>
+              </div>
+              <div>
+                <dt>죽은 워커의 구역 인계</dt>
+                <dd>9.9~13.0<small>초</small></dd>
+              </div>
+              <div>
+                <dt>다시 온 300건 가운데 걸러진 것</dt>
+                <dd>300<small>건</small></dd>
+              </div>
+            </dl>
+            <p className="month-source">개발용 PC 한 대에서 운영 시나리오를 네 번 돌려 잰 값입니다 (2026-12-23). 환경이 다르면 달라집니다.</p>
+          </Reveal>
+        </div>
+      </section>
 
-      <section className="land-foot">
-        <div>
-          <h2>한 달이 통째로 흘러가는 모습</h2>
-          <p className="muted">
-            운영 화면의 "운영 시작"은 평소 트래픽, 피크, 워커 장애, 중복, 대사, 월 마감, 늦게 온 사용량의 이월을 약 2분에 차례로
-            일으킵니다. 큐와 워커와 DB의 지금 숫자가 구조도에 그대로 보입니다.
+      <footer className="land-footer">
+        <div className="wrap">
+          <strong>사용량 과금 흐름</strong>
+          <nav>
+            <Link to="/live">운영 화면</Link>
+            <Link to="/why">왜, 어떻게</Link>
+            <Link to="/docs">문서</Link>
+          </nav>
+          <p>
+            시연으로 넣은 데이터는 운영 화면의 "대량 전송 기록 지우기"나 "완전 초기화"로 지울 수 있습니다. 결제는 토스페이먼츠
+            테스트 모드이고 실제 돈은 움직이지 않습니다.
           </p>
         </div>
-        <Link to="/live" className="hero-button">
-          운영 화면 열기
-        </Link>
-      </section>
-      <p className="muted land-small">
-        시연으로 넣은 데이터는 운영 화면의 "대량 전송 기록 지우기"나 "완전 초기화"로 지울 수 있습니다. 결제는 토스페이먼츠
-        테스트 모드이고 실제 돈은 움직이지 않습니다.
-      </p>
+      </footer>
     </main>
+  );
+}
+
+/** 화면에 들어올 때 한 번, 아래에서 살짝 올라오며 나타난다. */
+function Reveal(props: { className: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className={`${props.className} reveal${seen ? " seen" : ""}`}>
+      {props.children}
+    </div>
   );
 }

@@ -1,6 +1,7 @@
 import App from "./App";
 import Landing from "./Landing";
 import { DocIndex, DocPage } from "./Docs";
+import { useEffect, useState } from "react";
 import { Link, useRoute } from "./router";
 import { TopicIndex, TopicPage } from "./TopicPages";
 import { topics } from "./topics";
@@ -11,11 +12,22 @@ export default function Root() {
   const slug = path.startsWith("/why/") ? path.slice("/why/".length) : null;
   const isHome = path === "/";
   const isLive = path === "/live";
+  // 첫 화면에서는 메뉴가 첫 구역 위에 투명하게 얹히고, 내려가면 흰 바탕이 된다.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const docParts = path.startsWith("/docs") ? path.split("/").slice(2) : null;
   return (
     <>
-      <nav className="site-nav">
+      <nav className={isHome ? (scrolled ? "site-nav home" : "site-nav home clear") : "site-nav"}>
         <div className="site-nav-inner">
+          <Link to="/" className="brand">
+            사용량 과금 흐름
+          </Link>
           <Link to="/" className={isHome ? "active" : undefined}>
             소개
           </Link>
@@ -28,12 +40,13 @@ export default function Root() {
           <Link to="/docs" className={docParts ? "active" : undefined}>
             문서
           </Link>
-          <span className="nav-sep" />
-          {topics.map((t) => (
-            <Link key={t.slug} to={`/why/${t.slug}`} className={slug === t.slug ? "active small" : "small"}>
-              {t.title}
-            </Link>
-          ))}
+          {!isHome && <span className="nav-sep" />}
+          {!isHome &&
+            topics.map((t) => (
+              <Link key={t.slug} to={`/why/${t.slug}`} className={slug === t.slug ? "active small" : "small"}>
+                {t.title}
+              </Link>
+            ))}
         </div>
       </nav>
       {isHome ? (
