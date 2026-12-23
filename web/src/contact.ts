@@ -3,4 +3,4 @@
  * 예: "mailto:someone@example.com" 또는 "https://..." 주소.
  * 비어 있으면 버튼은 "준비 중"으로 보이고 눌러도 아무 데도 가지 않는다.
  */
-export const CONTACT_HREF = "https://sseries.dev";
+export const CONTACT_HREF = "https://sseries.dev/#contact-title";
