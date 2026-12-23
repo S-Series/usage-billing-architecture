@@ -30,12 +30,13 @@ public class QueueStats implements DisposableBean {
 			List<Partition> partitions) {
 	}
 
-	private final Admin admin;
+	private final KafkaAdmin kafkaAdmin;
+	private Admin admin;
 	private final JdbcClient jdbc;
 	private final AppProperties props;
 
 	public QueueStats(KafkaAdmin kafkaAdmin, JdbcClient jdbc, AppProperties props) {
-		this.admin = Admin.create(kafkaAdmin.getConfigurationProperties());
+		this.kafkaAdmin = kafkaAdmin;
 		this.jdbc = jdbc;
 		this.props = props;
 	}
@@ -45,7 +46,7 @@ public class QueueStats implements DisposableBean {
 		for (int p = 0; p < props.topicPartitions(); p++) {
 			request.put(new TopicPartition(props.topic(), p), OffsetSpec.latest());
 		}
-		var ends = admin.listOffsets(request).all().get(5, TimeUnit.SECONDS);
+		var ends = admin().listOffsets(request).all().get(5, TimeUnit.SECONDS);
 		Map<Integer, long[]> rows = new HashMap<>();
 		jdbc.sql("""
 				SELECT partition_no, next_offset, applied_count, duplicate_count, baseline_offset
@@ -67,8 +68,23 @@ public class QueueStats implements DisposableBean {
 				partitions.stream().mapToLong(Partition::duplicates).sum(), partitions);
 	}
 
+	/** 큐에 묻는 연결. 처음 쓸 때 만들고, 닫은 뒤에 다시 쓰면 새로 만든다. */
+	private synchronized Admin admin() {
+		if (admin == null) {
+			admin = Admin.create(kafkaAdmin.getConfigurationProperties());
+		}
+		return admin;
+	}
+
+	public synchronized void close() {
+		if (admin != null) {
+			admin.close();
+			admin = null;
+		}
+	}
+
 	@Override
 	public void destroy() {
-		admin.close();
+		close();
 	}
 }

@@ -112,6 +112,9 @@ public class SettlementService implements DisposableBean {
 
 	private final long newKeyAfterMs;
 
+	@org.springframework.beans.factory.annotation.Autowired
+	private org.springframework.beans.factory.ObjectProvider<dev.usagebilling.idle.IdleRest> idleRest;
+
 	private final ScheduledExecutorService retrier = Executors.newSingleThreadScheduledExecutor(r -> {
 		Thread t = new Thread(r, "settlement-retrier");
 		t.setDaemon(true);
@@ -572,6 +575,11 @@ public class SettlementService implements DisposableBean {
 	 * 방금 요청이 나간 것은 건드리지 않도록 마지막 시도에서 재시도 간격이 지난 것만 고른다.
 	 */
 	private void retryPending() {
+		// 쉬는 동안에는 DB에 묻지 않는다. 깨어나면 이어서 한다.
+		dev.usagebilling.idle.IdleRest rest = idleRest == null ? null : idleRest.getIfAvailable();
+		if (rest != null && rest.resting()) {
+			return;
+		}
 		try {
 			double seconds = retryMs / 1000.0;
 			List<Long> payments = jdbc.sql("""

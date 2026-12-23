@@ -36,6 +36,12 @@ public class Access implements HandlerInterceptor, WebMvcConfigurer {
 	public static final String ROLE = "access.role";
 	public static final String TENANT = "access.tenant";
 
+	private static final String COUNTED = "access.counted";
+
+	@org.springframework.beans.factory.annotation.Autowired
+	@org.springframework.context.annotation.Lazy
+	private dev.usagebilling.idle.IdleRest idle;
+
 	private final boolean open;
 	private final AccessTokens tokens;
 	private final byte[] ingestKeyHash;
@@ -75,10 +81,23 @@ public class Access implements HandlerInterceptor, WebMvcConfigurer {
 	}
 
 	@Override
+	public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
+			Exception ex) {
+		if (request.getAttribute(COUNTED) != null) {
+			idle.requestFinished();
+		}
+	}
+
+	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
 			throws IOException {
 		if ("OPTIONS".equals(request.getMethod())) {
 			return true;
+		}
+		// 상태 확인용 주소만 빼고, 모든 요청은 "쓰는 중"으로 센다. 쉬고 있었으면 여기서 깨어난다.
+		if (!"/v1/health".equals(request.getRequestURI())) {
+			request.setAttribute(COUNTED, true);
+			idle.requestStarted();
 		}
 		Role role = Role.VISITOR;
 		String tenant = null;
