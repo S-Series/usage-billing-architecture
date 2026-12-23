@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "./router";
+import { topics } from "./topics";
 import { getOverview, post, type BulkStatus, type Checkout, type Invoice, type Overview, type Settlement } from "./api";
 import { openTossPaymentWindow, takeTossReturn } from "./toss";
 import Diagram, { type Rates } from "./Diagram";
@@ -84,6 +86,14 @@ export default function App() {
         <h1>사용량 과금 흐름</h1>
         <p className="sub">
           화면의 숫자는 모두 서버가 큐와 DB에서 지금 읽은 값입니다. 1초마다 새로 읽습니다.
+        </p>
+        <p className="why-links">
+          <span className="muted">단계마다 왜 그렇게 했는지:</span>
+          {topics.map((topic) => (
+            <Link key={topic.slug} to={`/why/${topic.slug}`}>
+              {topic.title}
+            </Link>
+          ))}
         </p>
         {error && <p className="alert">서버에 연결하지 못했습니다 ({error}). 서버가 켜져 있는지 확인하세요.</p>}
       </header>
