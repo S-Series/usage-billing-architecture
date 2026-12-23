@@ -145,3 +145,46 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .why-links { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 10px; font-size: 13px; align-items: center; }
 .why-links a { text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: var(--card); }
 .why-links a:hover { border-color: var(--accent); }
+
+/* 느리게 재생하는 도식 */
+.motion { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fbfcfe; }
+.motion svg { width: 100%; height: auto; display: block; margin: 8px 0; }
+.motion-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.motion-controls button { font-size: 13px; padding: 5px 10px; background: #fff; color: var(--text); border: 1px solid var(--line); }
+.motion-controls button.primary { background: var(--accent); color: #fff; border-color: var(--accent); min-width: 92px; }
+.motion-slow { font-size: 13px; color: var(--muted); margin-left: 6px; display: flex; align-items: center; gap: 4px; }
+.motion-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.m-frame { fill: #fff; stroke: var(--line); stroke-width: 1.5; transition: stroke 0.4s, fill 0.4s; }
+.m-title { font-size: 13px; font-weight: 700; fill: var(--text); }
+.m-state { font-size: 12px; fill: var(--ok); font-weight: 600; }
+.m-line { font-size: 12px; fill: var(--muted); }
+.m-node.accent .m-frame { stroke: var(--accent); stroke-width: 2.5; fill: #f3f6fe; }
+.m-node.accent .m-state { fill: var(--accent); }
+.m-node.warn .m-frame { stroke: var(--warn); stroke-width: 2.5; fill: #fff8f1; }
+.m-node.warn .m-state { fill: var(--warn); }
+.m-node.dead .m-frame { stroke: #98a2b3; stroke-dasharray: 6 4; fill: #f1f2f4; }
+.m-node.dead .m-state { fill: #a12626; }
+.m-node.dead .m-title, .m-node.dim .m-title { fill: var(--muted); }
+.m-node.dim .m-frame { fill: #f7f8fa; }
+.m-node.dim .m-state { fill: var(--muted); font-weight: 400; }
+.m-edge { stroke: #c3c9d4; stroke-width: 1.5; }
+.m-arrow { fill: #c3c9d4; }
+.m-token rect { fill: var(--accent); stroke: #fff; stroke-width: 2; transition: fill 0.5s; }
+.m-token text { fill: #fff; font-size: 12px; font-weight: 700; }
+.m-token.dup rect { fill: var(--warn); }
+.m-token.late rect { fill: #7a5af8; }
+.m-token.lost rect { fill: #98a2b3; }
+.m-token.sum rect { fill: var(--ok); }
+.motion-caption { border-left: 3px solid var(--line); padding: 4px 0 4px 12px; min-height: 96px; }
+.motion-caption.key { border-left-color: var(--warn); }
+.motion-caption p { margin: 0; }
+.motion-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.motion-step { flex: none; width: 22px; height: 22px; border-radius: 999px; background: #e8eefc; color: var(--accent); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.motion-text { font-size: 14px; line-height: 1.65; margin-top: 4px !important; }
+.motion-why { font-size: 13.5px; line-height: 1.65; margin-top: 6px !important; background: #fff8f1; border-radius: 8px; padding: 8px 10px; }
+.motion-dots { display: flex; gap: 6px; margin-top: 10px; }
+.motion-dots .dot { width: 22px; height: 8px; padding: 0; border-radius: 999px; border: none; background: #d9dde3; }
+.motion-dots .dot.key { background: #f3c79b; }
+.motion-dots .dot.current { background: var(--accent); }
+.motion-note { margin: 10px 0 0; font-size: 12px; }
+.legend-dots { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }

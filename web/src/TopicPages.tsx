@@ -1,4 +1,6 @@
+import Motion from "./Motion";
 import { Link } from "./router";
+import { scenes } from "./scenes";
 import { findTopic, topics, type Topic } from "./topics";
 
 /** 주제 목록. */
@@ -90,7 +92,9 @@ export function TopicPage({ slug }: { slug: string }) {
       </section>
 
       <section className="card">
-        <h2>어떻게: 처리 순서</h2>
+        <h2>어떻게: 느리게 보기</h2>
+        {scenes[topic.slug] && <Motion key={topic.slug} scene={scenes[topic.slug]} />}
+        <h3 className="sub-head">처리 순서</h3>
         <Steps topic={topic} />
         {topic.code && (
           <figure className="code">
