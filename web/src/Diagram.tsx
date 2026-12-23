@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Overview } from "./api";
+import BestList from "./BestList";
+import { bestByStage, bestForOverview } from "./best";
 import { Link } from "./router";
 
 export type Rates = {
@@ -344,6 +346,11 @@ export default function Diagram({ data, rates }: { data: Overview; rates: Rates 
 
       {selected && <Detail stage={selected} data={data} rates={rates} waitings={waitings} onClose={() => setSelected(null)} />}
 
+      <div className="best-overview">
+        <h3>이 구조가 최선일까?</h3>
+        <p className="muted">다른 방법과 견준 것입니다. 질문을 누르면 펼쳐집니다. 구조도의 상자를 눌러도 그 단계의 질문이 나옵니다.</p>
+        <BestList items={bestForOverview} />
+      </div>
       <label className="still-toggle">
         <input type="checkbox" checked={still} onChange={toggleStill} />
         움직임 끄기 (처리 속도를 잴 때). 서버와 브라우저가 한 PC에 있으면 움직이는 그림이 CPU를 나눠 써서 전송 속도가 조금 낮게 나옵니다.
@@ -439,6 +446,12 @@ function Detail(props: { stage: Stage; data: Overview; rates: Rates; waitings: n
           ))}
         </tbody>
       </table>
+      {bestByStage[stage] && (
+        <>
+          <p className="best-head">이게 최선일까?</p>
+          <BestList items={bestByStage[stage]} />
+        </>
+      )}
     </div>
   );
 }

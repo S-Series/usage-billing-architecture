@@ -266,3 +266,58 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .diagram.still * { transition: none !important; animation: none !important; }
 .still-toggle { display: flex; gap: 8px; align-items: baseline; font-size: 12px; color: var(--muted); margin: 8px 0 0; }
 .still-toggle input { min-width: 0; }
+
+/* 이게 최선일까? */
+.best-list { display: flex; flex-direction: column; gap: 8px; }
+.best { border: 1px solid #e3e9f7; border-radius: 14px; background: #fff; overflow: hidden; }
+.best[open] { border-color: #b9c8f2; box-shadow: 0 4px 14px rgba(29, 43, 79, 0.07); }
+.best summary { cursor: pointer; padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; list-style: none; }
+.best summary::-webkit-details-marker { display: none; }
+.best-q { font-weight: 700; font-size: 15px; }
+.best-q::before { content: "Q"; display: inline-flex; width: 22px; height: 22px; margin-right: 8px; border-radius: 999px; background: #e8eefc; color: var(--accent); font-size: 12px; align-items: center; justify-content: center; }
+.best-a { font-size: 14px; color: #3a4658; padding-left: 30px; line-height: 1.55; }
+.best-body { padding: 4px 16px 14px; }
+.best-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.best-option { border: 1px solid #e6e9f0; border-radius: 12px; padding: 10px 12px; background: #fafbfd; }
+.best-option p { margin: 0; }
+.best-option.chosen { border: 2px solid var(--accent); background: #f3f6ff; }
+.best-name { font-weight: 700; font-size: 14px; line-height: 1.45; margin-bottom: 6px !important; }
+.best-pick { display: block; width: fit-content; font-size: 11px; color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 8px; margin-bottom: 4px; }
+.best-good, .best-lose { font-size: 13px; line-height: 1.55; display: flex; gap: 6px; }
+.best-good span { color: var(--ok); font-weight: 800; }
+.best-lose span { color: #c0392b; font-weight: 800; }
+.best-lose { color: #5a6779; }
+.best-facts { margin: 12px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 13.5px; line-height: 1.6; }
+.best-facts dt { color: var(--muted); font-weight: 700; }
+.best-facts dd { margin: 0; }
+.best-from { text-decoration: line-through; color: var(--muted); }
+.best-to { font-weight: 700; }
+.best-sources { margin: 12px 0 0; font-size: 12.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.best-sources a { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; text-decoration: none; color: var(--accent); background: #fff; }
+.best-intro { margin: -4px 0 10px; font-size: 13px; }
+.best-head { font-weight: 700; margin: 12px 0 6px; }
+.best-overview { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.best-overview h3 { margin: 0 0 2px; font-size: 17px; }
+.best-overview > p { margin: 0 0 10px; font-size: 13px; }
+@media (max-width: 640px) { .best-facts { grid-template-columns: 1fr; gap: 2px; } .best-facts dd { margin-bottom: 6px; } }
+
+/* 문서 보기 */
+.doc { line-height: 1.75; font-size: 15px; }
+.doc-path { font-size: 13px; color: var(--muted); margin: 0 0 8px; }
+.doc h1 { font-size: 24px; line-height: 1.35; margin: 8px 0 12px; }
+.doc h2 { font-size: 19px; margin: 28px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.doc h3 { font-size: 16px; margin: 20px 0 6px; }
+.doc h4 { font-size: 15px; margin: 14px 0 4px; }
+.doc .doc-target { background: #fff3c4; border-radius: 6px; padding-left: 6px; }
+.doc p { margin: 8px 0; }
+.doc ul, .doc ol { margin: 6px 0; padding-left: 22px; }
+.doc li.nested { list-style: none; }
+.doc code { background: #eef1f6; border-radius: 4px; padding: 1px 5px; font-size: 13px; }
+.doc pre { background: #f4f6fa; border-radius: 10px; padding: 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.5; }
+.doc img { max-width: 100%; border: 1px solid var(--line); border-radius: 8px; }
+.doc blockquote { margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--line); color: #3a4658; }
+.doc-table { overflow-x: auto; margin: 10px 0; }
+.doc-table table { border-collapse: collapse; font-size: 13.5px; }
+.doc-table th, .doc-table td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; white-space: normal; }
+.doc-table th { background: #f4f6fa; }
+.doc-mermaid summary { cursor: pointer; color: var(--muted); font-size: 13px; }

@@ -1,3 +1,5 @@
+import BestList from "./BestList";
+import { bestByTopic } from "./best";
 import Motion from "./Motion";
 import ReconcileMotion from "./ReconcileMotion";
 import { Link } from "./router";
@@ -77,19 +79,6 @@ export function TopicPage({ slug }: { slug: string }) {
             </div>
           ))}
         </div>
-        {topic.rejected && (
-          <>
-            <h3 className="sub-head">택하지 않은 방법</h3>
-            <div className="decisions">
-              {topic.rejected.map((r) => (
-                <div key={r.what} className="decision rejected">
-                  <p className="what">{r.what}</p>
-                  <p className="why">{r.why}</p>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
       </section>
 
       <section className="card">
@@ -99,7 +88,18 @@ export function TopicPage({ slug }: { slug: string }) {
         ) : (
           scenes[topic.slug] && <Motion key={topic.slug} scene={scenes[topic.slug]} />
         )}
-        <h3 className="sub-head">처리 순서</h3>
+      </section>
+
+      {bestByTopic[topic.slug] && (
+        <section className="card">
+          <h2>이게 최선일까?</h2>
+          <p className="muted best-intro">다른 방법과 견준 것입니다. 질문을 누르면 펼쳐집니다.</p>
+          <BestList items={bestByTopic[topic.slug]} open={bestByTopic[topic.slug].length === 1} />
+        </section>
+      )}
+
+      <section className="card">
+        <h2>처리 순서와 코드</h2>
         <Steps topic={topic} />
         {topic.code && (
           <figure className="code">

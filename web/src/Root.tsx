@@ -1,4 +1,5 @@
 import App from "./App";
+import { DocIndex, DocPage } from "./Docs";
 import { Link, useRoute } from "./router";
 import { TopicIndex, TopicPage } from "./TopicPages";
 import { topics } from "./topics";
@@ -8,6 +9,7 @@ export default function Root() {
   const path = useRoute();
   const slug = path.startsWith("/why/") ? path.slice("/why/".length) : null;
   const isHome = path === "/";
+  const docParts = path.startsWith("/docs") ? path.split("/").slice(2) : null;
   return (
     <>
       <nav className="site-nav">
@@ -17,6 +19,9 @@ export default function Root() {
           </Link>
           <Link to="/why" className={path === "/why" ? "active" : undefined}>
             왜, 어떻게
+          </Link>
+          <Link to="/docs" className={docParts ? "active" : undefined}>
+            문서
           </Link>
           <span className="nav-sep" />
           {topics.map((t) => (
@@ -29,7 +34,19 @@ export default function Root() {
       {isHome ? (
         <App />
       ) : (
-        <main>{slug ? <TopicPage slug={slug} /> : <TopicIndex />}</main>
+        <main>
+          {docParts ? (
+            docParts[0] ? (
+              <DocPage name={docParts[0]} at={docParts[1] ? decodeURIComponent(docParts[1]) : undefined} />
+            ) : (
+              <DocIndex />
+            )
+          ) : slug ? (
+            <TopicPage slug={slug} />
+          ) : (
+            <TopicIndex />
+          )}
+        </main>
       )}
     </>
   );
