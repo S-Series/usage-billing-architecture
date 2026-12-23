@@ -1,4 +1,5 @@
 import Motion from "./Motion";
+import ReconcileMotion from "./ReconcileMotion";
 import { Link } from "./router";
 import { scenes } from "./scenes";
 import { findTopic, topics, type Topic } from "./topics";
@@ -93,7 +94,11 @@ export function TopicPage({ slug }: { slug: string }) {
 
       <section className="card">
         <h2>어떻게: 느리게 보기</h2>
-        {scenes[topic.slug] && <Motion key={topic.slug} scene={scenes[topic.slug]} />}
+        {topic.slug === "reconcile" ? (
+          <ReconcileMotion />
+        ) : (
+          scenes[topic.slug] && <Motion key={topic.slug} scene={scenes[topic.slug]} />
+        )}
         <h3 className="sub-head">처리 순서</h3>
         <Steps topic={topic} />
         {topic.code && (
