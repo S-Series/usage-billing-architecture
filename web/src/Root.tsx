@@ -1,5 +1,6 @@
 import App from "./App";
 import Landing from "./Landing";
+import { PortalIndex, PortalPage } from "./Portal";
 import { DocIndex, DocPage } from "./Docs";
 import { useEffect, useState } from "react";
 import { Link, useRoute } from "./router";
@@ -12,6 +13,7 @@ export default function Root() {
   const slug = path.startsWith("/why/") ? path.slice("/why/".length) : null;
   const isHome = path === "/";
   const isLive = path === "/live";
+  const portalParts = path.startsWith("/portal") ? path.split("/").slice(2) : null;
   // 첫 화면에서는 메뉴가 첫 구역 위에 투명하게 얹히고, 내려가면 흰 바탕이 된다.
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -34,14 +36,18 @@ export default function Root() {
           <Link to="/live" className={isLive ? "active" : undefined}>
             운영 화면
           </Link>
+          <Link to="/portal" className={portalParts ? "active" : undefined}>
+            고객 화면
+          </Link>
           <Link to="/why" className={path === "/why" ? "active" : undefined}>
             왜, 어떻게
           </Link>
           <Link to="/docs" className={docParts ? "active" : undefined}>
             문서
           </Link>
-          {!isHome && <span className="nav-sep" />}
+          {!isHome && !portalParts && <span className="nav-sep" />}
           {!isHome &&
+            !portalParts &&
             topics.map((t) => (
               <Link key={t.slug} to={`/why/${t.slug}`} className={slug === t.slug ? "active small" : "small"}>
                 {t.title}
@@ -55,7 +61,13 @@ export default function Root() {
         <App />
       ) : (
         <main>
-          {docParts ? (
+          {portalParts ? (
+            portalParts[0] ? (
+              <PortalPage tenantId={decodeURIComponent(portalParts[0])} />
+            ) : (
+              <PortalIndex />
+            )
+          ) : docParts ? (
             docParts[0] ? (
               <DocPage name={docParts[0]} at={docParts[1] ? decodeURIComponent(docParts[1]) : undefined} />
             ) : (

@@ -32,7 +32,9 @@ export async function openTossPaymentWindow(checkout: {
   orderId: string;
   orderName: string;
   amount: number;
-}): Promise<void> {
+}, returnTo = "/live"): Promise<void> {
+  // 결제창에서 돌아온 뒤 어느 화면으로 갈지 적어 둔다. 주소에는 # 뒤가 붙어 오지 않는다.
+  window.sessionStorage.setItem(RETURN_TO, returnTo);
   const TossPayments = await loadSdk();
   const payment = TossPayments(checkout.clientKey).payment({ customerKey: TossPayments.ANONYMOUS });
   const here = window.location.origin + window.location.pathname;
@@ -51,6 +53,14 @@ export type TossReturn =
   | { kind: "success"; orderId: string; paymentKey: string; amount: number }
   | { kind: "fail"; orderId: string | null; code: string; message: string };
 
+const RETURN_TO = "toss-return-to";
+
+/** 결제창에서 돌아왔을 때 보여 줄 화면. 결제를 시작한 화면이다. */
+export function tossReturnPath(): string {
+  const saved = window.sessionStorage.getItem(RETURN_TO);
+  return saved && saved.startsWith("/") ? saved : "/live";
+}
+
 let consumed = false;
 
 /** 결제창에서 돌아온 주소를 한 번만 읽고, 새로 고침해도 다시 처리하지 않게 주소에서 지운다. */
@@ -60,7 +70,7 @@ export function takeTossReturn(): TossReturn | null {
   const kind = q.get("toss");
   if (kind !== "success" && kind !== "fail") return null;
   consumed = true;
-  window.history.replaceState(null, "", window.location.pathname + "#/live");
+  window.history.replaceState(null, "", window.location.pathname + "#" + tossReturnPath());
   if (kind === "success") {
     const orderId = q.get("orderId");
     const paymentKey = q.get("paymentKey");
