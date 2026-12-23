@@ -60,7 +60,7 @@ export function takeTossReturn(): TossReturn | null {
   const kind = q.get("toss");
   if (kind !== "success" && kind !== "fail") return null;
   consumed = true;
-  window.history.replaceState(null, "", window.location.pathname);
+  window.history.replaceState(null, "", window.location.pathname + "#/live");
   if (kind === "success") {
     const orderId = q.get("orderId");
     const paymentKey = q.get("paymentKey");

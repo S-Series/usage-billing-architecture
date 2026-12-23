@@ -6,7 +6,9 @@ import { useEffect, useState, type ReactNode } from "react";
  */
 function currentPath(): string {
   const hash = window.location.hash.replace(/^#/, "");
-  return hash === "" ? "/" : hash;
+  if (hash !== "") return hash;
+  // 토스 결제창에서 돌아온 주소에는 # 뒤가 없다. 결제를 확정하는 운영 화면으로 보낸다.
+  return new URLSearchParams(window.location.search).has("toss") ? "/live" : "/";
 }
 
 export function useRoute(): string {
