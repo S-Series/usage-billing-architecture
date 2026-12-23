@@ -60,18 +60,42 @@ public class LocalFolderArchive implements RawArchive {
 				Files.createDirectories(dir);
 				Path temp = dir.resolve(name + ".tmp");
 				write(temp, entry.getValue());
-				Files.move(temp, dir.resolve(name), StandardCopyOption.REPLACE_EXISTING,
-						StandardCopyOption.ATOMIC_MOVE);
+				replace(temp, dir.resolve(name));
 			}
 			// 파일을 모두 쓴 뒤에 다음 위치를 옮긴다.
 			Path marker = marker(partition);
 			Files.createDirectories(marker.getParent());
 			Path temp = marker.resolveSibling(marker.getFileName() + ".tmp");
 			Files.writeString(temp, Long.toString(lastOffset + 1));
-			Files.move(temp, marker, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			replace(temp, marker);
 		}
 		catch (IOException e) {
 			throw new UncheckedIOException(e);
+		}
+	}
+
+	/**
+	 * 임시 파일을 제자리로 옮긴다. Windows에서는 누가 그 파일을 읽고 있는 순간에 덮어쓰기가 거절된다
+	 * (현황 조회가 위치 파일을 읽는 순간과 겹칠 수 있다). 잠깐 뒤에 다시 하면 되므로 몇 번 더 해 본다.
+	 */
+	private static void replace(Path temp, Path target) throws IOException {
+		for (int attempt = 1;; attempt++) {
+			try {
+				Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+				return;
+			}
+			catch (java.nio.file.AccessDeniedException e) {
+				if (attempt >= 40) {
+					throw e;
+				}
+				try {
+					Thread.sleep(25);
+				}
+				catch (InterruptedException interrupted) {
+					Thread.currentThread().interrupt();
+					throw e;
+				}
+			}
 		}
 	}
 
@@ -178,7 +202,7 @@ public class LocalFolderArchive implements RawArchive {
 				try {
 					Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 					write(temp, kept);
-					Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+					replace(temp, file);
 				}
 				catch (IOException e) {
 					throw new UncheckedIOException(e);
