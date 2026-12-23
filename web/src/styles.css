@@ -342,3 +342,68 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .diagram .sign.good { fill: #159a5b; }
 .diagram .sign.bad { fill: #e5484d; }
 .diagram .big { fill: #16223b; }
+
+/* 주제별 그림 */
+.picture text { font-family: inherit; }
+.p-ball circle { stroke: #fff; stroke-width: 3; transition: fill 0.5s; filter: drop-shadow(0 2px 3px rgba(29, 43, 79, 0.25)); }
+.p-ball text { fill: #fff; font-size: 15px; font-weight: 800; }
+.p-ball.small circle { r: 15px; }
+.p-ball.small text { font-size: 13px; }
+.p-ball.blue circle { fill: #3f6fe8; }
+.p-ball.dup circle { fill: #e2680e; }
+.p-ball.stopped circle { fill: #a7b0c0; }
+.p-cross { stroke: #e5484d; stroke-width: 4; stroke-linecap: round; fill: none; }
+.p-rail { stroke: #d5ddef; stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; }
+.p-note { font-size: 13px; fill: var(--muted); }
+.p-note.bad { fill: #e5484d; font-weight: 700; }
+.p-gate rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.5s, stroke 0.5s; }
+.p-gate.blocked rect { fill: #fff1f0; stroke: #e5484d; stroke-width: 2.5; }
+.p-gate-name { font-size: 14px; font-weight: 700; fill: var(--text); }
+.p-gate-sub { font-size: 12px; fill: var(--muted); }
+.p-strong { font-size: 16px; font-weight: 800; fill: var(--text); }
+.p-chip rect { fill: #e8eefc !important; stroke: none !important; }
+.p-chip text { fill: #2456d6; font-size: 13px; font-weight: 800; }
+.p-bucket { fill: #eaf6ef; stroke: #bfe3cd; stroke-width: 1.5; }
+.p-total { font-size: 30px; font-weight: 800; fill: #159a5b; }
+.p-total.dark { fill: var(--text); font-size: 26px; }
+.p-total.bad { fill: #e5484d; }
+.p-cell rect { fill: #fff; stroke: #cfd8ea; stroke-width: 1.5; transition: fill 0.6s, stroke 0.6s; }
+.p-cell text { font-size: 16px; font-weight: 800; fill: #5a6779; }
+.p-cell.done rect { fill: #dff3e7; stroke: #9bd3b3; }
+.p-cell.done text { fill: #159a5b; }
+.p-mark path, .p-mark rect { fill: #2456d6; }
+.p-mark text { fill: #fff; font-size: 12px; font-weight: 700; }
+.p-worker rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.5s, stroke 0.5s; }
+.p-box-title { font-size: 15px; font-weight: 700; fill: var(--text); }
+.p-box-state { font-size: 13px; font-weight: 700; fill: #159a5b; }
+.p-worker.idle rect { fill: #f6f8fc; }
+.p-worker.idle .p-box-title, .p-worker.idle .p-box-state { fill: #9aa6ba; }
+.p-worker.dead rect { fill: #fdf1f0; stroke: #c0392b; stroke-dasharray: 7 5; stroke-width: 2; }
+.p-worker.dead .p-box-state { fill: #c0392b; }
+.p-worker.late rect { fill: #fff8f1; stroke: #e2680e; stroke-width: 2.5; }
+.p-worker.late .p-box-state { fill: #e2680e; }
+.p-db rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.5s, stroke 0.5s; }
+.p-db.commit rect { fill: #f0faf4; stroke: #159a5b; stroke-width: 2.5; }
+.p-db.refuse rect { fill: #fff1f0; stroke: #e5484d; stroke-width: 2.5; }
+.p-db .p-total { fill: #2456d6; }
+.p-tie { stroke: #d5ddef; stroke-width: 2; stroke-dasharray: 3 5; }
+.p-invoice > rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; }
+.p-lock { font-size: 12px; font-weight: 700; fill: #159a5b; }
+.p-item rect { fill: #f1f4fb; transition: fill 0.5s; }
+.p-item text { font-size: 13px; fill: #3a4658; }
+.p-item.twice rect { fill: #ffe6d1; }
+.p-item.twice text { fill: #b54708; font-weight: 700; }
+.p-slip rect { fill: #fff6f5; stroke: #e5484d; stroke-width: 2; }
+.p-clip { stroke: #e5484d; stroke-width: 3; stroke-dasharray: 3 5; stroke-linecap: round; }
+.p-row-label { font-size: 14px; font-weight: 700; fill: var(--text); }
+.p-bar.paid { fill: #3f6fe8; }
+.p-bar.right { fill: #17a79a; }
+.p-bar-text { fill: #fff; font-size: 14px; font-weight: 800; }
+.p-level { stroke: #159a5b; stroke-width: 2.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.p-over rect { fill: #3f6fe8; transition: fill 0.5s; }
+.p-over text { fill: #fff; font-size: 14px; font-weight: 800; }
+.p-over.hot rect { fill: #e2680e; }
+.p-customer rect { fill: #f1f4fb; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.6s, stroke 0.6s; }
+.p-customer.got rect { fill: #eaf6ef; stroke: #159a5b; stroke-width: 2.5; }
+.p-key rect { fill: #e8eefc; }
+.p-key text { fill: #2456d6; font-size: 13px; font-weight: 700; }

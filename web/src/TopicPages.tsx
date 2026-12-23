@@ -1,6 +1,7 @@
 import BestList from "./BestList";
 import { bestByTopic } from "./best";
 import Motion from "./Motion";
+import { DedupePicture, FailoverPicture, ReversalPicture } from "./Pictures";
 import ReconcileMotion from "./ReconcileMotion";
 import { Link } from "./router";
 import { scenes } from "./scenes";
@@ -85,6 +86,12 @@ export function TopicPage({ slug }: { slug: string }) {
         <h2>어떻게: 느리게 보기</h2>
         {topic.slug === "reconcile" ? (
           <ReconcileMotion />
+        ) : topic.slug === "dedupe" ? (
+          <DedupePicture />
+        ) : topic.slug === "failover" ? (
+          <FailoverPicture />
+        ) : topic.slug === "reversal" ? (
+          <ReversalPicture />
         ) : (
           scenes[topic.slug] && <Motion key={topic.slug} scene={scenes[topic.slug]} />
         )}
