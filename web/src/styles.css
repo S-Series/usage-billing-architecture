@@ -407,3 +407,44 @@ figure.code pre { margin: 0; background: #1c2430; color: #e6e9ef; border-radius:
 .p-customer.got rect { fill: #eaf6ef; stroke: #159a5b; stroke-width: 2.5; }
 .p-key rect { fill: #e8eefc; }
 .p-key text { fill: #2456d6; font-size: 13px; font-weight: 700; }
+.p-drop { fill: #3f6fe8; stroke: #fff; stroke-width: 2; }
+.p-pipe { stroke: #c3cde3; stroke-width: 3; stroke-linecap: round; }
+.p-step > rect:first-child { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.5s, stroke 0.5s; }
+.p-reply { fill: #dff3e7; transition: fill 0.5s; }
+.p-reply-text { fill: #159a5b; font-size: 13px; font-weight: 800; }
+.p-step.bad > rect:first-child { stroke: #e5484d; stroke-width: 2.5; fill: #fff6f5; }
+.p-step.bad .p-reply { fill: #fde0de; }
+.p-step.bad .p-reply-text { fill: #c0392b; }
+.p-tank > rect:first-child { fill: #fff; stroke: #cfd8ea; stroke-width: 2; transition: fill 0.5s, stroke 0.5s; }
+.p-tank-fill { fill: #f6b073; opacity: 0.85; }
+.p-tank-text { font-size: 13px; font-weight: 700; fill: #5a3410; }
+.p-tank.down > rect:first-child { fill: #f1f2f5; stroke: #a7b0c0; stroke-dasharray: 7 5; }
+.p-tank.down .p-tank-fill { fill: #c9cfda; }
+.p-tank.down .p-tank-text { fill: #c0392b; }
+.p-row rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; }
+.p-row text { font-size: 14px; font-weight: 700; fill: var(--text); }
+.p-sum-block rect { fill: #3f6fe8; transition: fill 0.5s; }
+.p-sum-block text { fill: #fff; font-size: 15px; font-weight: 800; }
+.p-sum-block.wait rect { fill: #e2680e; }
+.p-read path { fill: none; stroke: #159a5b; stroke-width: 2.5; stroke-linecap: round; }
+.p-read rect { fill: #eaf6ef; stroke: #159a5b; stroke-width: 2; }
+.p-read text { fill: #0f7a47; font-size: 17px; font-weight: 800; }
+.p-month rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.6s, stroke 0.6s; }
+.p-month.check rect { stroke: #e2680e; stroke-width: 2.5; }
+.p-month.check .p-box-state { fill: #e2680e; }
+.p-month.closed rect { fill: #eef1f6; stroke: #7d8aa3; stroke-width: 2.5; }
+.p-month.closed .p-box-state { fill: #4a566b; }
+.p-check rect { fill: #dff3e7; }
+.p-check text { fill: #0f7a47; font-size: 13px; font-weight: 700; }
+.p-carry { fill: none; stroke: #3f6fe8; stroke-width: 2.5; stroke-dasharray: 3 7; stroke-linecap: round; }
+.p-ledger > rect { fill: #fff; stroke: #dfe5f2; stroke-width: 1.5; transition: fill 0.5s, stroke 0.5s; }
+.p-ledger.good > rect { stroke: #159a5b; stroke-width: 2.5; fill: #f4fbf7; }
+.p-ledger.unknown > rect { stroke: #e2680e; stroke-width: 2.5; fill: #fff8f1; stroke-dasharray: 7 5; }
+.p-ledger.unknown .p-box-state { fill: #e2680e; }
+.p-inv rect { fill: #f1f4fb; }
+.p-inv text { font-size: 14px; font-weight: 700; fill: #3a4658; }
+.p-msg rect { fill: #3f6fe8; }
+.p-msg text { fill: #fff; font-size: 13px; font-weight: 700; }
+.p-msg.good rect { fill: #17a79a; }
+.p-msg.lost rect { fill: #a7b0c0; }
+.p-eq { font-size: 20px; font-weight: 800; fill: #159a5b; }
