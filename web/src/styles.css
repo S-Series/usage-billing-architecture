@@ -689,3 +689,28 @@ main:not(.landing) button.portal-invoice-row:hover { background: #f8f9fb; filter
 .portal-sums dt { color: var(--muted); }
 .portal-sums dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 720px) { .portal-top { grid-template-columns: 1fr; } .portal-big { font-size: 34px; } .portal-head { flex-direction: column; align-items: flex-start; } }
+
+/* 운영 화면: 넓은 창에서는 왼쪽에 구조도와 결과, 오른쪽에 시연 조작 */
+.live-side > section, .live-main > section:first-child { margin-top: 24px; }
+@media (min-width: 1280px) {
+  main.live { max-width: 1640px; }
+  .live-split { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; align-items: start; }
+  .live-main { grid-column: 1; grid-row: 1; }
+  .live-side { grid-column: 2; grid-row: 1; }
+  .live-side { position: sticky; top: 108px; max-height: calc(100vh - 124px); overflow-y: auto; border-radius: 20px; scrollbar-width: thin; }
+  .live-side > section { margin-top: 0 !important; padding: 22px 22px 14px; }
+  .live-main > section:first-child { margin-top: 0 !important; }
+  .live-side .demo-head { flex-direction: column; gap: 8px; }
+  .live-side .demo-legend { gap: 4px 2px; }
+  .live-side .demo-legend i { margin-left: 0; margin-right: 2px; }
+  .live-side .demo-legend i:not(:first-child) { margin-left: 8px; }
+  .live-side .demo-group { grid-template-columns: 1fr; gap: 10px; padding: 16px 0; }
+  .live-side .demo-group-head { padding-top: 0; flex-direction: row; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .live-side .demo-spacer { display: none; }
+  main:not(.landing) .live-side .demo button { height: 36px; padding: 0 14px; font-size: 13.5px; }
+  .live-side .demo-combo select { height: 36px; font-size: 13.5px; }
+  .live-side .demo-workers { height: 36px; padding-left: 10px; }
+  main:not(.landing) .live-side .demo button.worker { height: 26px; padding: 0 7px; }
+  main:not(.landing) .live-side .demo button.worker small { display: none; }
+  #pay, #reversal { scroll-margin-top: 110px; }
+}

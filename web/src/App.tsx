@@ -83,7 +83,7 @@ export default function App() {
   const close = (periodId: string) => run(`${periodId} 마감`, () => post(`/v1/periods/${periodId}/close`));
 
   return (
-    <main>
+    <main className="live">
       <header>
         <h1>사용량 과금 흐름</h1>
         <p className="sub">
@@ -101,9 +101,11 @@ export default function App() {
       </header>
 
       {data && (
-        <>
-          <DemoControls data={data} busy={busy} notice={notice} run={run} />
-
+        <div className="live-split">
+          <aside className="live-side">
+            <DemoControls data={data} busy={busy} notice={notice} run={run} />
+          </aside>
+          <div className="live-main">
           {data.demoEnabled && <OperationCard data={data} busy={busy} run={(label, path) => run(label, () => post(path))} />}
 
           <section>
@@ -176,7 +178,8 @@ export default function App() {
               <li>게이트웨이 재시도: 접수 확인을 못 받으면 같은 event_id로 다시 보냅니다.</li>
             </ul>
           </section>
-        </>
+          </div>
+        </div>
       )}
     </main>
   );
