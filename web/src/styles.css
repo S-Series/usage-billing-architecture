@@ -7,7 +7,7 @@
   --accent: #2456d6;
   --ok: #1a7f4b;
   --warn: #b54708;
-  font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  font-family: "Pretendard Variable", "Pretendard", "Malgun Gothic", system-ui, sans-serif;
   color: var(--text);
   background: var(--bg);
 }
@@ -587,3 +587,30 @@ section.card { overflow-x: auto; }
   .site-nav.home .site-nav-inner { padding: 12px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .reveal { opacity: 1; transform: none; transition: none; } .hero-art i, .hero-down { animation: none; } }
+
+/* 공통 스타일: 첫 화면과 같은 분위기를 다른 화면에도. 숫자와 상태가 읽히는 것이 먼저다. */
+:root { --bg: #f5f6f8; --line: #e3e6eb; --text: #16181d; --muted: #6b7384; --accent: #1a56ff; }
+body { letter-spacing: -0.01em; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+.site-nav { border-bottom-color: #eceef2; }
+.site-nav:not(.home) .site-nav-inner { max-width: 1000px; padding: 14px 24px 10px; gap: 4px 8px; }
+.site-nav a { border-radius: 999px; padding: 6px 14px; }
+.site-nav a.small { padding: 4px 10px; }
+.site-nav:not(.clear) a.active { background: #16181d; color: #fff; }
+.site-nav:not(.clear) a.small.active { background: #e9eeff; color: #1a56ff; font-weight: 700; }
+main:not(.landing) { max-width: 1000px; padding: 56px 24px 100px; }
+main:not(.landing) h1 { font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.25; margin: 0 0 14px; }
+main:not(.landing) > header .sub, main:not(.landing) .topic-head .sub { font-size: 16px; line-height: 1.7; }
+main:not(.landing) h2 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 14px; }
+main:not(.landing) section { margin-top: 24px; }
+.controls, .pending, .card, .diagram { border-radius: 20px; padding: 26px 28px; border-color: #e3e6eb; }
+main:not(.landing) button { border-radius: 999px; padding: 9px 18px; font-weight: 600; transition: background 0.2s, opacity 0.2s; }
+main:not(.landing) button:hover:not(:disabled) { filter: brightness(0.93); }
+.why-links a { border-radius: 999px; }
+th { font-weight: 600; }
+th, td { padding: 9px 10px; }
+.badge { padding: 3px 10px; }
+@media (max-width: 640px) {
+  main:not(.landing) { padding: 32px 16px 70px; }
+  main:not(.landing) h1 { font-size: 28px; }
+  .controls, .pending, .card, .diagram { padding: 18px 16px; border-radius: 16px; }
+}
