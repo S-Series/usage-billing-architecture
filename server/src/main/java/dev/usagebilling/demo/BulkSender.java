@@ -83,7 +83,7 @@ public class BulkSender {
 		this.jdbc = jdbc;
 		this.queueStats = queueStats;
 		this.clock = clock;
-		this.dataFile = dataFile.isBlank() ? null : Path.of(dataFile);
+		this.dataFile = DemoData.resolve(dataFile);
 	}
 
 	public boolean isActive() {
@@ -146,7 +146,7 @@ public class BulkSender {
 		long startedNanos = System.nanoTime();
 		try {
 			Recorded data = recorded();
-			source = data != null ? "BurstGPT 실제 호출 기록 " + data.requestTokens().length + "줄 (고객은 가상 배정)"
+			source = data != null ? "BurstGPT 실제 호출 기록(CC BY 4.0)" + (DemoData.isSample(dataFile) ? " 표본 " : " ") + data.requestTokens().length + "줄 (고객은 가상 배정)"
 					: "만들어 낸 값 (BurstGPT 파일 없음)";
 			// 같은 시드면 같은 값이 나온다. event_id에는 실행 번호가 들어가 매번 새것이다.
 			Random random = new Random(42);

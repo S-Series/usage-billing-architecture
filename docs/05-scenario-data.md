@@ -21,7 +21,9 @@
 
 ### 받는 방법
 
-데이터 파일은 저장소에 넣지 않습니다. 아래 파일을 받아 `data/burstgpt/BurstGPT_1.csv`에 둡니다 (`data/`는 git에서 제외).
+원본 파일은 저장소에 넣지 않습니다. 아래 파일을 받아 `data/burstgpt/BurstGPT_1.csv`에 둡니다 (`data/`는 git에서 제외).
+
+저장소에는 표본만 들어 있습니다. `server/demo-data/burstgpt-sample.csv`는 1번 파일의 첫 30일(739,605줄)에서 4줄마다 한 줄을 뽑아 시각, 모델, 요청 토큰 수, 응답 토큰 수만 남긴 184,902줄입니다. 출처와 바꾼 점은 같은 폴더의 `README.md`에 적었습니다. 원본 파일이 있으면 원본을, 없으면 표본을 씁니다.
 
 ```
 mkdir -p data/burstgpt
@@ -30,7 +32,7 @@ curl -L -o data/burstgpt/BurstGPT_1.csv https://github.com/HPMLL/BurstGPT/releas
 
 - v2.0 배포본의 1번 파일. 52.3 MB, 1,429,737줄. 응답 토큰이 0인 실패 호출 25,443줄 포함.
 - 열: `Timestamp, Model, Request tokens, Response tokens, Total tokens, Log Type`
-- 파일이 없으면 대량 전송은 만들어 낸 값으로 돌아가고, 화면에 그 사실이 표시됩니다.
+- 원본도 표본도 없으면 만들어 낸 값으로 돌아가고, 화면에 그 사실이 표시됩니다.
 
 ### 고른 이유
 

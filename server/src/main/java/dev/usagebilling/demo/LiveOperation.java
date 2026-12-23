@@ -111,7 +111,7 @@ public class LiveOperation {
 		this.workers = workers;
 		this.periods = periods;
 		this.reconciliation = reconciliation;
-		this.dataFile = dataFile.isBlank() ? null : Path.of(dataFile);
+		this.dataFile = DemoData.resolve(dataFile);
 	}
 
 	public boolean isActive() {
@@ -640,7 +640,7 @@ public class LiveOperation {
 		for (int i = 0; i < all.size() && picked.size() < BASELINE; i += every) {
 			picked.add(all.get(i));
 		}
-		source = "BurstGPT 실제 호출 기록의 첫 30일 " + n(all.size()) + "줄에서 " + every + "줄마다 한 줄 (고객은 가상 배정)";
+		source = "BurstGPT 실제 호출 기록(CC BY 4.0)의 첫 30일" + (DemoData.isSample(dataFile) ? " 표본 " : " ") + n(all.size()) + "줄에서 " + every + "줄마다 한 줄 (고객은 가상 배정)";
 		return picked;
 	}
 
